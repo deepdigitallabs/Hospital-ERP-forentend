@@ -78,15 +78,15 @@ const FeedbackForm = ({ appointmentId = null, onComplete = null }) => {
                     <div className="feedback-branding">
                         <img src={clinicIcon} alt="Logo" className="feedback-logo-mini" />
                         <div className="feedback-branding-text">
-                            <span className="feedback-brand-main" style={{ color: '#0d7f6e', fontWeight: 900, fontSize: '1.25rem', letterSpacing: '-0.02em' }}>PediPulse</span>
-                            <span className="feedback-brand-sub" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Pediatric Care</span>
+                            <span className="feedback-brand-main" style={{ color: 'var(--fg-default)', fontWeight: 700, fontSize: 'var(--font-size-lg)', letterSpacing: '-0.02em' }}>Sanjeevani</span>
+                            <span className="feedback-brand-sub" style={{ color: 'var(--fg-muted)', fontSize: 'var(--font-size-xs)', fontWeight: 500, letterSpacing: '0.01em' }}>Clinical OS &amp; AI</span>
                         </div>
                     </div>
-                    <h2 style={{ fontSize: '1.75rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#1e293b' }}>
+                    <h2 style={{ fontSize: 'var(--font-size-xl)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--fg-default)' }}>
                         Patient Feedback
                     </h2>
-                    <p style={{ fontSize: '0.95rem', color: '#64748b', marginTop: '0.25rem' }}>
-                        Your feedback helps us deliver the highest quality pediatric care.
+                    <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--fg-muted)', marginTop: '0.25rem' }}>
+                        Your feedback helps us deliver higher quality clinical care.
                     </p>
                 </div>
 

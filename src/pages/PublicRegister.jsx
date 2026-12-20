@@ -10,8 +10,8 @@ import { registerFromForm, bookByForm, getAvailableTokens, getTokenConfig, getDo
 import '../glass-landing.css';
 import { removeSalutation } from '../utils/formatters';
 
-const SALUTATIONS = ['Baby', 'Baby of', 'Mr.', 'Mrs.', 'Ms.', 'Master', 'Miss', 'Dr.'];
-const GENDERS = ['boy', 'girl'];
+const SALUTATIONS = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Master', 'Miss', 'Baby', 'Baby of'];
+const GENDERS = ['male', 'female'];
 const COMM_PREFERENCES = ['WhatsApp', 'SMS', 'Email'];
 const ENROLLMENT_OPTIONS = [
     { value: 'just_enroll', label: 'Just Enroll' },
@@ -58,11 +58,11 @@ const PublicRegister = () => {
     const [regErrors, setRegErrors] = useState({});
 
     const [patientForm, setPatientForm] = useState({
-        salutation: 'Master',
+        salutation: 'Mr.',
         first_name: '',
         middle_name: '',
         last_name: '',
-        gender: 'boy',
+        gender: 'male',
         dob: '',
         mother_name: '',
         father_name: '',
@@ -85,7 +85,7 @@ const PublicRegister = () => {
         doctor_name: '',
         appointment_date: new Date().toISOString().split('T')[0],
         registration_type: 'online',
-        doctor_speciality: 'Pediatrics',
+        doctor_speciality: 'General Medicine',
         visit_category: 'First visit',
         appointment_mode: 'OFFLINE',
         reason: '',
@@ -292,10 +292,9 @@ const PublicRegister = () => {
         if (!patientForm.gender?.trim()) errors.gender = "Gender is required";
         if (!patientForm.dob?.trim()) errors.dob = "Date of Birth is required";
 
-        if (!patientForm.father_name?.trim()) errors.father_name = "Father Name is required";
+        if (!patientForm.father_name?.trim()) errors.father_name = "Primary contact name is required";
 
-
-        if (!patientForm.mother_name?.trim()) errors.mother_name = "Mother Name is required";
+        if (!patientForm.mother_name?.trim()) errors.mother_name = "Secondary contact name is required";
 
         if (!patientForm.wa_id?.trim()) errors.wa_id = "Mobile Number is required";
         else if (!phoneRegex.test(patientForm.wa_id)) errors.wa_id = "10-digit numeric required";
@@ -478,18 +477,9 @@ const PublicRegister = () => {
                     <section className="pf-hero-section">
                         <div className="pf-hero-overlay" />
                         <div className="pf-hero-content">
-                            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ marginBottom: '0.75rem', filter: 'drop-shadow(0px 8px 16px rgba(13, 127, 110, 0.3))' }}>
-                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="url(#heroHeartGrad)" />
-                                <path d="M4 11h2.5l1.5-4 2 9 1.5-7 1.5 5 1-3h3.5" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                                <defs>
-                                    <linearGradient id="heroHeartGrad" x1="2" y1="3" x2="22" y2="21.35" gradientUnits="userSpaceOnUse">
-                                        <stop offset="0%" stopColor="#0d7f6e" />
-                                        <stop offset="100%" stopColor="#14b8a6" />
-                                    </linearGradient>
-                                </defs>
-                            </svg>
-                            <h1 className="pf-hero-title">PediPulse</h1>
-                            <p className="pf-hero-sub">Pediatric Care Portal</p>
+                            <div className="sanjeevani-brand-mark" style={{ width: '52px', height: '52px', fontSize: '24px', borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-3)' }} aria-hidden="true">S</div>
+                            <h1 className="pf-hero-title">Sanjeevani</h1>
+                            <p className="pf-hero-sub">Clinical OS &amp; AI</p>
                             <button
                                 className="pf-scroll-btn"
                                 onClick={() => {
@@ -513,9 +503,9 @@ const PublicRegister = () => {
                             {/* Welcome banner */}
                             <div className="pf-welcome-banner">
                                 <span className="pf-welcome-pill">Welcome</span>
-                                <h2 className="pf-welcome-title">Happy Smiles,<br />Healthy Kids</h2>
-                                <p className="pf-welcome-sub">Compassionate medical care<br />for your little wonders.</p>
-                                <Baby className="pf-welcome-icon-svg" />
+                                <h2 className="pf-welcome-title">Care for Every<br />Stage of Life</h2>
+                                <p className="pf-welcome-sub">Compassionate medical care<br />for patients and families of all ages.</p>
+                                <Users className="pf-welcome-icon-svg" aria-hidden="true" />
                             </div>
 
                             {/* 3 Action Cards (2-col mobile / 3-col desktop) */}
@@ -608,41 +598,41 @@ const PublicRegister = () => {
                                                 </button>
 
                                                 <div className="logo-box mini">
-                                                    <img src="/logo.jpg" alt="PediPulse" />
+                                                    <span className="sanjeevani-brand-mark" aria-hidden="true">S</span>
                                                     <div className="logo-text">
-                                                        <span className="brand">PediPulse</span>
-                                                        <span className="sub">Pediatric<br />Care<br />Portal</span>
+                                                        <span className="brand">Sanjeevani</span>
+                                                        <span className="sub">Clinical OS &amp; AI</span>
                                                     </div>
                                                 </div>
                                             </div>
 
                                             {error && <div className="global-alert-v4 error"><AlertCircle size={20} /> {error}</div>}
 
-                                            {/* â”€â”€ Child Identification â”€â”€ */}
+                                            {/* ── Patient Details ── */}
                                             <div className="reg-section">
-                                                <h2 className="reg-section-title">Child Identification</h2>
+                                                <h2 className="reg-section-title">Patient Details</h2>
 
                                                 {/* Gender Picker */}
                                                 <div className="reg-gender-row">
                                                     <button
                                                         type="button"
-                                                        className={`reg-gender-card ${patientForm.gender === 'boy' ? 'selected' : ''}`}
-                                                        onClick={() => setPatientForm({ ...patientForm, gender: 'boy', salutation: 'Baby' })}
+                                                        className={`reg-gender-card ${patientForm.gender === 'male' || patientForm.gender === 'boy' ? 'selected' : ''}`}
+                                                        onClick={() => setPatientForm({ ...patientForm, gender: 'male' })}
                                                     >
-                                                        <div className="reg-gender-avatar">
-                                                            <img src="/boy_avatar.png" alt="Boy" />
+                                                        <div className="reg-gender-avatar sj-gender-icon-tile" aria-hidden="true">
+                                                            <User size={24} strokeWidth={1.8} />
                                                         </div>
-                                                        <span className="reg-gender-label">Boy</span>
+                                                        <span className="reg-gender-label">Male</span>
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        className={`reg-gender-card ${patientForm.gender === 'girl' ? 'selected' : ''}`}
-                                                        onClick={() => setPatientForm({ ...patientForm, gender: 'girl', salutation: 'Baby' })}
+                                                        className={`reg-gender-card ${patientForm.gender === 'female' || patientForm.gender === 'girl' ? 'selected' : ''}`}
+                                                        onClick={() => setPatientForm({ ...patientForm, gender: 'female' })}
                                                     >
-                                                        <div className="reg-gender-avatar">
-                                                            <img src="/girl_avatar.png" alt="Girl" />
+                                                        <div className="reg-gender-avatar sj-gender-icon-tile" aria-hidden="true">
+                                                            <User size={24} strokeWidth={1.8} />
                                                         </div>
-                                                        <span className="reg-gender-label">Girl</span>
+                                                        <span className="reg-gender-label">Female</span>
                                                     </button>
                                                 </div>
                                                 {regErrors.gender && <p className="reg-err">{regErrors.gender}</p>}
@@ -717,16 +707,16 @@ const PublicRegister = () => {
                                                 </div>
                                             </div>
 
-                                            {/* â”€â”€ Parental Details â”€â”€ */}
+                                            {/* ── Family & Emergency Contact ── */}
                                             <div className="reg-section">
-                                                <h2 className="reg-section-title">Parental Details</h2>
+                                                <h2 className="reg-section-title">Family / Emergency Contact</h2>
 
                                                 <div className="reg-field">
-                                                    <label className="reg-label">Father's Name *</label>
+                                                    <label className="reg-label">Primary Contact / Guardian Name *</label>
                                                     <input
                                                         className={`reg-input ${regErrors.father_name ? 'has-error' : ''}`}
                                                         name="father_name"
-                                                        placeholder=""
+                                                        placeholder="e.g., Spouse, parent, or guardian"
                                                         value={patientForm.father_name}
                                                         onBlur={handleBlur}
                                                         onChange={e => setPatientForm({ ...patientForm, father_name: e.target.value })}
@@ -736,11 +726,11 @@ const PublicRegister = () => {
 
 
                                                 <div className="reg-field">
-                                                    <label className="reg-label">Mother's Name *</label>
+                                                    <label className="reg-label">Secondary / Emergency Contact *</label>
                                                     <input
                                                         className={`reg-input ${regErrors.mother_name ? 'has-error' : ''}`}
                                                         name="mother_name"
-                                                        placeholder=""
+                                                        placeholder="e.g., Mother, family member, or caretaker"
                                                         value={patientForm.mother_name}
                                                         onBlur={handleBlur}
                                                         onChange={e => setPatientForm({ ...patientForm, mother_name: e.target.value })}
@@ -894,7 +884,7 @@ const PublicRegister = () => {
                                                                     }
                                                                 </div>
                                                                 <span className="reg-doctor-name">{displayName}</span>
-                                                                <span className="reg-doctor-spec">Pediatrics</span>
+                                                                <span className="reg-doctor-spec">{d.speciality || 'General Medicine'}</span>
                                                             </button>
                                                         );
                                                     })}

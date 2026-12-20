@@ -1,6 +1,6 @@
-# Dr Indu Child Care Frontend
+# Sanjeevani — Clinical OS & AI (Frontend)
 
-Frontend for the clinic dashboard, built with Vite + React.
+Frontend for the Sanjeevani Clinical OS & AI dashboard web app, built with Vite + React.
 
 For detailed project requirements, see the [Software Requirements Specification (SRS)](SRS.md).
 

@@ -1,0 +1,140 @@
+/* ============================================================================
+ * Sanjeevani — Clinical OS & AI
+ * Design Tokens (Primitive + Semantic Layer)
+ * WCAG 2.2 AA verified palette — no raw hex values inside component rules.
+ * ============================================================================ */
+
+:root {
+  /* ------------------------------------------------------------------------
+   * 1. Primitive Tokens
+   * ------------------------------------------------------------------------ */
+
+  /* Typography */
+  --font-family-primary: "Inter Variable";
+  --font-family-stack: "Inter Variable", "Inter", sans-serif;
+  --font-weight-base: 400;
+  --font-line-height-base: 19.5px;
+
+  --font-size-xs: 12px;
+  --font-size-sm: 13px; /* base */
+  --font-size-md: 14px;
+  --font-size-lg: 17px;
+  --font-size-xl: 24px;
+  --font-size-2xl: 46px;
+
+  /* Color primitives */
+  --color-text-primary: #171a17;
+  --color-text-secondary: #5c5e63;
+  --color-text-tertiary: #787979;
+  --color-text-inverse: #424242;
+
+  --color-surface-base: #000000;
+  --color-surface-muted: #ffffff;
+  --color-surface-raised: #eeedeb;
+  --color-surface-strong: #f6f5f3;
+
+  /* Spacing scale */
+  --space-1: 9px;
+  --space-2: 10px;
+  --space-3: 12px;
+  --space-4: 14px;
+  --space-5: 16px;
+  --space-6: 52px;
+
+  /* Radius scale */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 50px;
+  --radius-2xl: 100px;
+
+  /* Elevation / Shadow scale */
+  --shadow-1:
+    rgba(0, 0, 0, 0.06) 0px 1px 1px 0px,
+    rgba(0, 0, 0, 0.06) 0px 3px 3px 0px,
+    rgba(0, 0, 0, 0.06) 0px 6px 6px 0px,
+    rgba(0, 0, 0, 0.04) 0px 12px 12px 0px,
+    rgba(0, 0, 0, 0.04) 0px 24px 24px 0px;
+  --shadow-2:
+    rgba(0, 0, 0, 0.07) 0px 2.95822px 8.18013px 0px,
+    rgba(0, 0, 0, 0.02) 0px 1.04178px 1.04178px 0px,
+    rgba(0, 0, 0, 0.02) 0px 2.08357px 2.08357px 0px,
+    rgba(0, 0, 0, 0.01) 0px 4.16714px 4.16714px 0px,
+    rgba(0, 0, 0, 0.01) 0px 8.33427px 8.33427px 0px;
+
+  /* Motion */
+  --motion-duration-instant: 150ms;
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ------------------------------------------------------------------------
+   * 2. Semantic Token Aliases (use these in all component styles)
+   * ------------------------------------------------------------------------ */
+
+  /* Surfaces */
+  --bg-canvas: var(--color-surface-strong);
+  --bg-panel: var(--color-surface-muted);
+  --bg-subtle: var(--color-surface-raised);
+  --bg-action-primary: var(--color-surface-base);
+  --bg-action-primary-hover: var(--color-text-primary);
+  --bg-action-primary-active: var(--color-text-inverse);
+
+  /* Sanjeevani signature accents (WCAG 2.2 AA verified) */
+  --accent-brand-bg: #16803c;        /* 5.02:1 with white cross */
+  --accent-brand-fg: var(--color-surface-muted);
+  --accent-ai-bg: #75e06f;           /* 10.57:1 with #171a17 text */
+  --accent-ai-bg-hover: #62d45c;
+  --accent-ai-fg: var(--color-text-primary);
+  --accent-tile-bg: #f6f4cc;         /* 15.65:1 with #171a17, 7.99:1 with icon */
+  --accent-tile-fg: #4a4b32;
+  --accent-dark-pill: #2f3130;       /* dark '+ New' pill */
+  --accent-dark-pill-hover: var(--color-text-primary);
+  --accent-send-bg: #3b66f5;         /* circular AI send button (white icon >=4.5:1) */
+  --accent-send-bg-hover: #2952e3;
+  --accent-kpi-tile: #4c4f52;        /* 8.24:1 with white icon */
+  --status-ok-bg: #e7f7e4;           /* 7.26:1 with #1a5c1d */
+  --status-ok-fg: #1a5c1d;
+  --status-warn-bg: #fef4dc;         /* 6.76:1 with #7c4a03 */
+  --status-warn-fg: #7c4a03;
+
+  /* Foregrounds (WCAG 2.2 AA verified) */
+  --fg-default: var(--color-text-primary);          /* 15.00–17.55:1 on light */
+  --fg-muted: var(--color-text-secondary);          /* 5.55–6.49:1 on light */
+  --fg-strong-muted: var(--color-text-inverse);     /* 8.59–10.05:1 on light */
+  --fg-on-action-primary: var(--color-surface-muted); /* 21.00:1 on surface.base */
+  --fg-on-dark-subtle: var(--color-text-tertiary);  /* 4.81:1 on surface.base */
+  --fg-disabled: var(--color-text-tertiary);        /* inactive controls only */
+
+  /* Borders & Focus */
+  --border-subtle: var(--color-surface-raised);
+  --border-default: var(--color-text-tertiary);
+  --border-strong: var(--color-text-primary);
+  --border-error: var(--color-surface-base);
+  --fg-error: var(--color-text-primary);
+  --bg-error: var(--color-surface-raised);
+  --focus-ring-color: var(--color-surface-base);
+  --focus-ring-offset-color: var(--color-surface-muted);
+
+  /* Typography composites */
+  --type-body: var(--font-weight-base) var(--font-size-sm) / var(--font-line-height-base) var(--font-family-stack);
+  --type-caption: 400 var(--font-size-xs) / 1.5 var(--font-family-stack);
+  --type-label: 500 var(--font-size-md) / 1.4 var(--font-family-stack);
+  --type-title-sm: 600 var(--font-size-lg) / 1.35 var(--font-family-stack);
+  --type-title-lg: 600 var(--font-size-xl) / 1.25 var(--font-family-stack);
+  --type-kpi: 600 var(--font-size-2xl) / 1.1 var(--font-family-stack);
+
+  /* Legacy CSS variable bridges */
+  --primary: var(--bg-action-primary);
+  --primary-hover: var(--bg-action-primary-hover);
+  --primary-light: var(--bg-subtle);
+  --bg-main: var(--bg-canvas);
+  --bg-card: var(--bg-panel);
+  --text-main: var(--fg-default);
+  --text-muted: var(--fg-muted);
+  --border-color: var(--border-subtle);
+  --radius: var(--radius-md);
+  --shadow-sm: var(--shadow-2);
+  --shadow: var(--shadow-2);
+  --shadow-lg: var(--shadow-1);
+  --transition: all var(--motion-duration-instant) var(--motion-ease-standard);
+}

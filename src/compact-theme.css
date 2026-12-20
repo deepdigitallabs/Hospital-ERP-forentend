@@ -105,10 +105,9 @@ input {
 .filter-input-v4 {
     border: none !important;
     background: transparent !important;
-    font-size: 15px !important;
-    font-weight: 600 !important;
-    color: #1e293b !important;
-    outline: none !important;
+    font-size: var(--font-size-sm) !important;
+    font-weight: 500 !important;
+    color: var(--fg-default) !important;
 }
 
 .analytics-stat-grid {

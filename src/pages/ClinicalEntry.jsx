@@ -25,8 +25,7 @@ import {
     getClinicalNoteTemplates,
     getCareAdviceTemplates,
     upsertClinicalTemplate,
-    getTemplates,
-    getMasterData
+    getTemplates
 } from '../api/index';
 
 const EMPTY_ALLERGY = { category: 'Drug', type: '', reaction: '', intensity: '', duration: '', informed_by: '' };
@@ -937,22 +936,25 @@ const ClinicalEntry = () => {
 
     const loadMasterData = useCallback(async () => {
         try {
-            const [allMaster, diagrams, noteTmpl, adviceTmpl] = await Promise.all([
-                getMasterData(), // Fetch all generic clinical master data
+            const [icd10, medicines, investigations, procedures, complaints, allergies, diagrams, noteTmpl, adviceTmpl] = await Promise.all([
+                getClinicalIcd10(),
+                getClinicalMedicines(),
+                getClinicalInvestigations(),
+                getClinicalProcedures(),
+                getClinicalComplaints(),
+                getClinicalAllergies(),
                 getClinicalDiagramTemplates(),
                 getClinicalNoteTemplates(),
                 getCareAdviceTemplates()
             ]);
-            
-            const masterList = allMaster.data?.data || [];
-            
+
             setMasterData({
-                icd10: masterList.filter(i => i.category === 'diagnosis').map(i => ({ name: i.name, code: i.metadata?.code })),
-                medicines: masterList.filter(i => i.category === 'medicine'),
-                investigations: masterList.filter(i => i.category === 'investigation'),
-                procedures: masterList.filter(i => i.category === 'procedure'),
-                complaints: masterList.filter(i => i.category === 'complaint'),
-                allergies: masterList.filter(i => i.category === 'allergy'),
+                icd10: (icd10.data?.data || []).map(i => ({ name: i.name, code: i.code || i.metadata?.code })),
+                medicines: medicines.data?.data || [],
+                investigations: investigations.data?.data || [],
+                procedures: procedures.data?.data || [],
+                complaints: complaints.data?.data || [],
+                allergies: allergies.data?.data || [],
                 diagrams: diagrams.data?.data || [],
                 noteTemplates: noteTmpl.data?.data || [],
                 adviceTemplates: adviceTmpl.data?.data || []
@@ -1749,16 +1751,16 @@ const ClinicalEntry = () => {
     const prescriptionLines = selectedRecord?.prescription?.split('\n').filter(Boolean) || [];
 
     return (
-        <div className="appointments-page-v4" style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '0.4rem 0.85rem 0.75rem 0.5rem' }}>
+        <div className="appointments-page-v4 sj-rx-page">
             <div className="header-v4">
                 <div className="header-left-v4">
                     <h1>E-prescription</h1>
-                    <p>Doctor consultation workspace, clinical documentation & e-prescribing</p>
+                    <p>Doctor consultation workspace, clinical documentation &amp; e-prescribing</p>
                 </div>
                 <div className="header-right-v4">
-                    <button className="btn-header-v4" onClick={() => loadDirectory()}>
-                        <RefreshCw size={16} className={dirLoading ? 'spinning' : ''} />
-                        <span>Sync Directory</span>
+                    <button type="button" className="btn-header-v4" onClick={() => loadDirectory()}>
+                        <RefreshCw size={15} aria-hidden="true" className={dirLoading ? 'spinning' : ''} />
+                        <span>Sync directory</span>
                     </button>
                 </div>
             </div>
@@ -1768,7 +1770,7 @@ const ClinicalEntry = () => {
                 <aside className="mrd-panel-v3 sidebar-panel">
                     {pendingCompletions.length > 0 && (
                         <div className="worklist-section">
-                            <div className="panel-label" style={{ color: '#6366f1', display: 'flex', justifyContent: 'space-between' }}>
+                            <div className="panel-label sj-rx-pending-label">
                                 <span>Pending clinical records</span>
                                 <span className="badge">{pendingCompletions.length}</span>
                             </div>
@@ -1824,8 +1826,8 @@ const ClinicalEntry = () => {
                                         className={`patient-item-v3 ${isSelected ? 'selected' : ''}`}
                                         onClick={() => selectPatientRecord(p)}
                                     >
-                                        <div className="avatar" style={{ background: isSelected ? avatarColor(ini) : '#f1f5f9', color: isSelected ? '#fff' : '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            <User size={14} />
+                                        <div className={`avatar sj-rx-avatar ${isSelected ? 'is-selected' : ''}`}>
+                                            <User size={14} aria-hidden="true" />
                                         </div>
                                         <div className="info">
                                             <div className="p-name">{pname(p)}</div>
@@ -2042,13 +2044,13 @@ const ClinicalEntry = () => {
 
                                     {/* ── 1-Click Clinical Templates Bar (from Clinical Templates) ── */}
                                     <div className="quick-template-bar">
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800, color: '#0f766e', minWidth: '155px' }}>
-                                            <Sparkles size={14} /> 1-Click Templates:
+                                        <div className="sj-rx-tmpl-label">
+                                            <Sparkles size={14} aria-hidden="true" /> 1-Click Templates:
                                         </div>
-                                        <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', flex: 1, paddingBottom: '2px', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', gap: 'var(--space-1)', overflowX: 'auto', flex: 1, paddingBottom: '2px', alignItems: 'center' }}>
                                             {templatesLoading ? (
-                                                <span style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                                    <RefreshCw size={12} className="spinning" /> Loading templates...
+                                                <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--fg-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                    <RefreshCw size={12} className="spinning" aria-hidden="true" /> Loading templates...
                                                 </span>
                                             ) : (clinicalTemplates.length > 0 ? clinicalTemplates : Object.entries(QUICK_CLINICAL_TEMPLATES).map(([k, v]) => ({ ...v, _id: k }))).map(tmpl => {
                                                 const icon = tmpl.metadata?.icon || tmpl.icon || (tmpl.type === 'advice' ? '💡' : tmpl.type === 'note' ? '📝' : '⚡');
@@ -2064,28 +2066,28 @@ const ClinicalEntry = () => {
                                                     >
                                                         <span>{icon}</span>
                                                         <span>{title}</span>
-                                                        <span style={{ fontSize: '0.62rem', background: '#e0f2fe', color: '#0369a1', padding: '1px 5px', borderRadius: '8px', fontWeight: 700 }}>{badge}</span>
+                                                        <span className="sj-rx-tmpl-badge">{badge}</span>
                                                     </button>
                                                 );
                                             })}
                                         </div>
                                         <button
                                             type="button"
+                                            className="sj-rx-tmpl-action"
                                             onClick={handleSaveAsTemplate}
-                                            style={{ fontSize: '0.74rem', color: '#0369a1', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '4px 9px', borderRadius: '8px', background: '#f0f9ff', border: '1px solid #bae6fd', cursor: 'pointer' }}
                                             title="Save current consultation data as a reusable Clinical Template"
                                         >
-                                            <BookmarkPlus size={13} />
-                                            <span>Save as Template</span>
+                                            <BookmarkPlus size={13} aria-hidden="true" />
+                                            <span>Save template</span>
                                         </button>
                                         <a
-                                            href="#/templates"
+                                            href="/templates"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            style={{ fontSize: '0.74rem', color: '#0f766e', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', padding: '4px 9px', borderRadius: '8px', background: '#f0fdfa', border: '1px solid #ccfbf1' }}
+                                            className="sj-rx-tmpl-action"
                                             title="Open Clinical Templates page to add or customize templates"
                                         >
-                                            <span>⚙️ Manage Templates</span>
+                                            <span>Manage templates</span>
                                         </a>
                                     </div>
 

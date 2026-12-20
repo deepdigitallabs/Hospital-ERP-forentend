@@ -190,11 +190,6 @@ export const getReferralTargets = () => api.get('/clinical/referral-targets');
 export const upsertClinicalTemplate = (data) => api.post('/clinical/templates', data);
 export const getTemplates = (params) => api.get('/clinical/templates', { params });
 export const deleteClinicalTemplate = (id) => api.delete(`/clinical/templates/${id}`);
-export const getMasterData = (params) => api.get('/clinical/master', { params });
-export const upsertMasterData = (data) => api.post('/clinical/master', data);
-export const bulkUpsertMasterData = (items, category = 'medicine') => api.post('/clinical/master/bulk', { items, category });
-export const deleteMasterData = (id) => api.delete(`/clinical/master/${id}`);
-export const clearCategoryMasterData = (category) => api.delete(`/clinical/master/clear/${category}`);
 
 // Patient Clinical Context
 export const getPatientVitalsHistory = (patientId) => api.get(`/mrd/${patientId}/vitals-history`);
@@ -213,6 +208,11 @@ export const getAuditLogs = (params) => api.get('/audit/logs', { params });
 export const getNotifications = (params) => api.get('/notifications', { params });
 export const markNotificationRead = (id) => api.patch(`/notifications/${id}/mark-read`);
 export const scheduleReminder = (data) => api.post('/reminders/schedule', data);
+
+// Self-Hosted MedGemma 2 Clinical AI
+export const getAiStatus = () => api.get('/ai/status');
+export const generateAiDraft = (data) => api.post('/ai/draft', data);
+export const confirmAiDraft = (draftId, data) => api.post(`/ai/drafts/${draftId}/confirm`, data);
 export const getUnregisteredInteractions = () => api.get('/bot/interactions/unregistered');
 export const getPendingMessages = () => api.get('/messages/messages/pending');
 export const getPatientByWa = (wa_id) => api.get(`/patients/by-wa/${wa_id}`);

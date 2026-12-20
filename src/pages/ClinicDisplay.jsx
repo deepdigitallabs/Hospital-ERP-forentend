@@ -44,8 +44,8 @@ const ClinicDisplay = () => {
                 <div className="clinic-display-logo-box">
                     <img src={clinicLogo} alt="Clinic Logo" className="clinic-display-logo-img" />
                     <div className="clinic-display-brand">
-                        <h1>PediPulse</h1>
-                        <p>PREMIUM PEDIATRIC CARE • O.P.D. MANAGEMENT</p>
+                        <h1>Sanjeevani</h1>
+                        <p>Clinical OS &amp; AI • Outpatient Queue</p>
                     </div>
                 </div>
 
@@ -64,7 +64,7 @@ const ClinicDisplay = () => {
                                     <div>
                                         <h2>{doctor.doctor_name}</h2>
                                         <div className="specialty-label">
-                                            {doctor.speciality || 'Pediatrics Specialist'}
+                                            {doctor.speciality || 'General Medicine'}
                                         </div>
                                     </div>
                                     <div style={{

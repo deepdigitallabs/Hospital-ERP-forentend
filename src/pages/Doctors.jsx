@@ -22,7 +22,9 @@ import {
     Users,
     ChevronLeft,
     ChevronRight,
-    Bell
+    Bell,
+    Search,
+    Download
 } from 'lucide-react';
 import {
     getDoctors,
@@ -66,11 +68,11 @@ const todayISO = () => toIsoDate();
 const prettyStatus = (v) => (v || 'N/A').replace(/_/g, ' ');
 const getStatusColor = (status) => {
     switch (status) {
-        case 'PRESENT': return { color: '#059669', bg: '#ecfdf5' };
-        case 'LATE': return { color: '#d97706', bg: '#fffbeb' };
-        case 'ABSENT': return { color: '#dc2626', bg: '#fef2f2' };
-        case 'ON_LEAVE': return { color: '#0d7f6e', bg: '#f4fdfa' };
-        default: return { color: '#475569', bg: '#f1f5f9' };
+        case 'PRESENT': return { color: 'var(--accent-ai-fg)', bg: 'var(--accent-ai-bg)', border: 'var(--accent-ai-bg)' };
+        case 'LATE': return { color: 'var(--fg-default)', bg: 'var(--accent-tile-bg)', border: 'var(--border-subtle)' };
+        case 'ABSENT': return { color: 'var(--fg-default)', bg: 'var(--bg-subtle)', border: 'var(--border-strong)' };
+        case 'ON_LEAVE': return { color: 'var(--fg-muted)', bg: 'var(--bg-panel)', border: 'var(--border-default)' };
+        default: return { color: 'var(--fg-muted)', bg: 'var(--bg-subtle)', border: 'var(--border-subtle)' };
     }
 };
 
@@ -88,7 +90,7 @@ const Doctors = () => {
     const [editingId, setEditingId] = useState('');
     const [doctorForm, setDoctorForm] = useState({
         name: '',
-        speciality: 'Pediatrics',
+        speciality: 'General Medicine',
         qualification: '',
         experience: '',
         is_active: true,
@@ -128,6 +130,8 @@ const Doctors = () => {
     const [isEditingProfile, setIsEditingProfile] = useState(false);
     const [toastMsg, setToastMsg] = useState('');
     const [showCalModal, setShowCalModal] = useState(null);
+    const [rosterTab, setRosterTab] = useState('directory');
+    const [rosterSearch, setRosterSearch] = useState('');
 
     const showToast = (msg) => {
         setToastMsg(msg);
@@ -295,7 +299,7 @@ const Doctors = () => {
         setEditingId('');
         setDoctorForm({
             name: '',
-            speciality: 'Pediatrics',
+            speciality: 'General Medicine',
             qualification: '',
             experience: '',
             is_active: true,
@@ -414,96 +418,313 @@ const Doctors = () => {
         }
     };
 
+    const getDocStatus = (doc) => {
+        const ca = cardAvailability[doc.doctor_id];
+        return ca?.av?.status || ca?.dash?.availability?.status || null;
+    };
+
+    const getDocQueue = (doc) => {
+        const ca = cardAvailability[doc.doctor_id];
+        return ca?.av?.queue?.total ?? ca?.dash?.queue_summary?.total ?? 0;
+    };
+
+    const getDocEta = (doc) => {
+        const ca = cardAvailability[doc.doctor_id];
+        return ca?.av?.eta_minutes;
+    };
+
+    const onDutyDoctors = doctors.filter((d) => getDocStatus(d) === 'PRESENT');
+    const delayedOrAwayDoctors = doctors.filter((d) => ['LATE', 'ABSENT', 'ON_LEAVE'].includes(getDocStatus(d)));
+    const activeProfilesCount = doctors.filter((d) => d.is_active !== false).length;
+    const totalWaitingQueue = doctors.reduce((sum, d) => sum + (Number(getDocQueue(d)) || 0), 0);
+    const dutyPct = doctors.length > 0 ? Math.round((onDutyDoctors.length / doctors.length) * 100) : 0;
+
+    const filteredRoster = doctors.filter((d) => {
+        const status = getDocStatus(d);
+        if (rosterTab === 'on_duty' && status !== 'PRESENT') return false;
+        if (rosterTab === 'attention' && !['LATE', 'ABSENT', 'ON_LEAVE'].includes(status)) return false;
+        if (!rosterSearch.trim()) return true;
+        const q = rosterSearch.trim().toLowerCase();
+        return [d.name, d.speciality, d.qualification, d.doctor_id]
+            .some((field) => String(field || '').toLowerCase().includes(q));
+    });
+
+    const handleExportRosterCsv = () => {
+        const header = ['Doctor ID', 'Name', 'Speciality', 'Qualification', 'Experience', 'Status', 'Waiting Queue'];
+        const rows = filteredRoster.map((d) => [
+            d.doctor_id || '',
+            d.name || '',
+            d.speciality || 'General Medicine',
+            d.qualification || '',
+            d.experience || '',
+            getDocStatus(d) || 'OFFLINE',
+            getDocQueue(d)
+        ]);
+        const csv = [header, ...rows]
+            .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+            .join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `sanjeevani-roster-${todayISO()}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const getRosterPill = (status) => {
+        if (status === 'PRESENT') return { label: 'Active (On Duty)', cls: 'is-ok' };
+        if (status === 'LATE') return { label: 'Delayed / Late', cls: 'is-warn' };
+        if (status === 'ON_LEAVE') return { label: 'On Leave', cls: 'is-warn' };
+        if (status === 'ABSENT') return { label: 'Absent Today', cls: 'is-warn' };
+        return { label: 'Scheduled', cls: 'is-neutral' };
+    };
+
     return (
-        <div className="appointments-page-v4">
+        <div className="appointments-page-v4 sj-roster-page">
             {!showDoctorForm ? (
                 <>
-                    <div className="header-v4">
-                        <div className="header-left-v4">
-                            <h1>Doctor Profile</h1>
-                            <p>Manage clinician profiles and schedules</p>
+                    <p className="sj-roster-subtitle">
+                        Active duty roster · {doctors.length} providers · Live clinic status
+                    </p>
+
+                    {/* Top KPI Strip */}
+                    <section className="sj-roster-kpi-card" aria-label="Roster summary metrics">
+                        <div className="sj-roster-kpi">
+                            <span className="sj-roster-kpi-icon" aria-hidden="true">
+                                <Users size={18} />
+                            </span>
+                            <div className="sj-roster-kpi-body">
+                                <span className="sj-roster-kpi-label">Active Staff On Duty</span>
+                                <div className="sj-roster-kpi-val-row">
+                                    <strong>{onDutyDoctors.length}</strong>
+                                    <span className="sj-kpi-chip is-ok">{dutyPct}% on duty</span>
+                                </div>
+                            </div>
                         </div>
-                        <div className="header-right-v4">
-                            <button className="btn-header-v4" onClick={fetchDoctorsData}>
-                                <RotateCw size={18} className={loading ? 'spinning' : ''} />
-                                <span>Sync Data</span>
+
+                        <div className="sj-roster-kpi">
+                            <span className="sj-roster-kpi-icon" aria-hidden="true">
+                                <Activity size={18} />
+                            </span>
+                            <div className="sj-roster-kpi-body">
+                                <span className="sj-roster-kpi-label">Active Directory</span>
+                                <div className="sj-roster-kpi-val-row">
+                                    <strong>{activeProfilesCount}</strong>
+                                    <span className="sj-kpi-chip is-ok">{activeProfilesCount}/{doctors.length} active</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sj-roster-kpi">
+                            <span className="sj-roster-kpi-icon" aria-hidden="true">
+                                <CalendarIcon size={18} />
+                            </span>
+                            <div className="sj-roster-kpi-body">
+                                <span className="sj-roster-kpi-label">Waiting Queue</span>
+                                <div className="sj-roster-kpi-val-row">
+                                    <strong>{totalWaitingQueue}</strong>
+                                    <span className="sj-kpi-chip is-ok">Live OPD</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sj-roster-kpi">
+                            <span className="sj-roster-kpi-icon" aria-hidden="true">
+                                <Shield size={18} />
+                            </span>
+                            <div className="sj-roster-kpi-body">
+                                <span className="sj-roster-kpi-label">Delayed / Away</span>
+                                <div className="sj-roster-kpi-val-row">
+                                    <strong>{delayedOrAwayDoctors.length}</strong>
+                                    <span className={`sj-kpi-chip ${delayedOrAwayDoctors.length > 0 ? 'is-warn' : 'is-ok'}`}>
+                                        {delayedOrAwayDoctors.length > 0 ? 'Needs review' : 'All clear'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Segmented Tabs + Search + CTA Toolbar */}
+                    <div className="sj-roster-toolbar">
+                        <div className="sj-seg-tabs" role="tablist" aria-label="Roster filter views">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={rosterTab === 'on_duty'}
+                                className={`sj-seg-tab ${rosterTab === 'on_duty' ? 'is-active' : ''}`}
+                                onClick={() => setRosterTab('on_duty')}
+                            >
+                                <span>On Duty</span>
+                                <span className="sj-seg-count">{onDutyDoctors.length}</span>
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={rosterTab === 'directory'}
+                                className={`sj-seg-tab ${rosterTab === 'directory' ? 'is-active' : ''}`}
+                                onClick={() => setRosterTab('directory')}
+                            >
+                                <span>Directory</span>
+                                <span className="sj-seg-count">{doctors.length}</span>
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={rosterTab === 'attention'}
+                                className={`sj-seg-tab ${rosterTab === 'attention' ? 'is-active' : ''}`}
+                                onClick={() => setRosterTab('attention')}
+                            >
+                                <span>Delayed / Away</span>
+                                <span className="sj-seg-count">{delayedOrAwayDoctors.length}</span>
+                            </button>
+                        </div>
+
+                        <div className="sj-roster-actions">
+                            <div className="sj-roster-search">
+                                <Search size={14} aria-hidden="true" />
+                                <label htmlFor="sj-roster-search-input" className="sr-only">
+                                    Find doctor, speciality, or ID
+                                </label>
+                                <input
+                                    id="sj-roster-search-input"
+                                    type="search"
+                                    value={rosterSearch}
+                                    onChange={(e) => setRosterSearch(e.target.value)}
+                                    placeholder="Find doctor, speciality, ID..."
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                className="sj-roster-filter-btn"
+                                onClick={fetchDoctorsData}
+                                aria-label="Sync roster data"
+                            >
+                                <RotateCw size={14} aria-hidden="true" className={loading ? 'spinning' : ''} />
+                                <span>Sync</span>
                             </button>
                             {!isDoctor && (
-                                <button className="btn-header-v4 btn-primary-v4" onClick={openCreate}>
-                                    <Plus size={18} />
-                                    <span>Register Doctor</span>
+                                <button
+                                    type="button"
+                                    className="sj-roster-add-btn"
+                                    onClick={openCreate}
+                                >
+                                    <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+                                    <span>Add Doctor</span>
                                 </button>
                             )}
                         </div>
                     </div>
 
-
-                    {loading ? (
-                        <div className="modal-loading" style={{ height: '400px' }}>
-                            <RefreshCw size={32} className="spinning" />
-                            <p>Fetching Clinician Cloud...</p>
+                    {/* Main Roster Table Card */}
+                    <section className="sj-roster-table-card" aria-label="Doctor directory and availability">
+                        <div className="sj-roster-card-head">
+                            <div>
+                                <h2>Clinician Directory &amp; Availability</h2>
+                                <p>Provider profiles, qualifications, live queue load, and duty status</p>
+                            </div>
+                            <button
+                                type="button"
+                                className="sj-roster-export-btn"
+                                onClick={handleExportRosterCsv}
+                            >
+                                <Download size={14} aria-hidden="true" />
+                                <span>Export Roster CSV</span>
+                            </button>
                         </div>
-                    ) : doctors.length === 0 ? (
-                        <div className="card doc-empty">
-                            <User size={48} style={{ opacity: 0.2, marginBottom: '1rem' }} />
-                            <p>No doctors found. Add your first doctor profile.</p>
-                        </div>
-                    ) : (
-                        <div className="doc-grid">
-                            {doctors.map((doc) => {
-                                const ca = cardAvailability[doc.doctor_id];
-                                const status = ca?.av?.status || ca?.dash?.availability?.status || null;
-                                const queue = ca?.av?.queue?.total ?? ca?.dash?.queue_summary?.total ?? null;
-                                const eta = ca?.av?.eta_minutes;
-                                const statusColor = getStatusColor(status);
 
-                                return (
-                                    <div
-                                        key={doc.doctor_id}
-                                        className="doc-card"
-                                        onClick={() => openHub(doc)}
-                                    >
-                                        <div className="doc-card-head">
-                                            <div className="doc-avatar">
-                                                <User size={24} />
-                                            </div>
-                                            <div className="doc-core">
-                                                <h3>{doc.name}</h3>
-                                                <p>{doc.speciality || 'General Doctor'}</p>
-                                                <span>{doc.doctor_id}</span>
-                                            </div>
-                                            <div className="doc-card-head-actions" onClick={e => e.stopPropagation()}>
-                                                <button onClick={() => openEdit(doc)} title="Edit Profile"><Edit2 size={15} /></button>
-                                                {isSuperAdmin && (
-                                                    <button onClick={() => removeDoctor(doc.doctor_id)} title="Delete Profile"><Trash2 size={15} /></button>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <div className="doc-realtime-strip">
-                                            <div className="doc-status-pill" style={{
-                                                background: statusColor.bg,
-                                                color: statusColor.color,
-                                            }}>
-                                                <span className="doc-status-dot" style={{ background: statusColor.color }}></span>
-                                                {status ? prettyStatus(status) : (ca === undefined ? 'Syncing...' : 'Offline')}
-                                            </div>
-                                            <div className="doc-rt-stats">
-                                                <div className="doc-rt-stat">
-                                                    <Activity size={13} />
-                                                    <span>{queue !== null ? `${queue} Waiting` : 'Queue Empty'}</span>
-                                                </div>
-                                                <div className="doc-rt-stat">
-                                                    <Clock3 size={13} />
-                                                    <span>{eta !== undefined && eta !== null ? `ETA: ${eta}m` : 'No Delay'}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
+                        {loading ? (
+                            <div className="modal-loading" style={{ height: '240px' }}>
+                                <RefreshCw size={24} aria-hidden="true" className="spinning" />
+                                <p>Loading doctors...</p>
+                            </div>
+                        ) : filteredRoster.length === 0 ? (
+                            <div className="doc-empty">
+                                <User size={36} aria-hidden="true" style={{ opacity: 0.35, marginBottom: 'var(--space-2)' }} />
+                                <p>No providers match the selected filter.</p>
+                            </div>
+                        ) : (
+                            <div className="sj-roster-table-wrap">
+                                <table className="sj-roster-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Provider Name</th>
+                                            <th>Speciality</th>
+                                            <th>Qualification &amp; Exp</th>
+                                            <th>Queue / ETA</th>
+                                            <th>Duty Status</th>
+                                            <th style={{ textAlign: 'right' }}>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredRoster.map((doc) => {
+                                            const status = getDocStatus(doc);
+                                            const queue = getDocQueue(doc);
+                                            const eta = getDocEta(doc);
+                                            const pill = getRosterPill(status);
+                                            return (
+                                                <tr key={doc.doctor_id} onClick={() => openHub(doc)}>
+                                                    <td>
+                                                        <div className="sj-provider-cell">
+                                                            <strong>{doc.name}</strong>
+                                                            <span>{doc.doctor_id}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>{doc.speciality || 'General Medicine'}</td>
+                                                    <td>
+                                                        <div className="sj-qual-cell">
+                                                            <span>{doc.qualification || 'MBBS'}</span>
+                                                            {doc.experience && <small>{doc.experience}</small>}
+                                                        </div>
+                                                    </td>
+                                                    <td className="sj-num-cell">
+                                                        {queue > 0 ? `${queue} waiting` : 'Queue empty'}
+                                                        {eta !== undefined && eta !== null ? ` · ETA ${eta}m` : ''}
+                                                    </td>
+                                                    <td>
+                                                        <span className={`sj-status-chip ${pill.cls}`}>{pill.label}</span>
+                                                    </td>
+                                                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                                                        <div className="sj-row-actions">
+                                                            {status === 'PRESENT' ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="sj-verified-btn"
+                                                                    onClick={() => openHub(doc)}
+                                                                >
+                                                                    <CheckCircle2 size={14} aria-hidden="true" />
+                                                                    Manage
+                                                                </button>
+                                                            ) : (
+                                                                <button
+                                                                    type="button"
+                                                                    className="sj-action-green-btn"
+                                                                    onClick={() => openHub(doc)}
+                                                                >
+                                                                    Manage
+                                                                </button>
+                                                            )}
+                                                            {isSuperAdmin && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="sj-icon-trash-btn"
+                                                                    onClick={() => removeDoctor(doc.doctor_id)}
+                                                                    aria-label={`Delete ${doc.name}`}
+                                                                    title="Delete profile"
+                                                                >
+                                                                    <Trash2 size={14} aria-hidden="true" />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
                 </>
             ) : viewingHubDoc ? (
                 <div className="doc-hub-premium">
@@ -524,9 +745,9 @@ const Doctors = () => {
                             <div className="d-identity-info">
                                 <h2>{doctorForm.name || 'New Doctor'}</h2>
                                 <h3>{doctorForm.speciality}</h3>
-                                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-                                    <span className="d-chip" style={{ background: 'rgba(255,255,255,0.1)', color: '#cbd5e1' }}>{doctorForm.qualification || 'MBBS'}</span>
-                                    <span className="d-chip" style={{ background: 'rgba(255,255,255,0.1)', color: '#cbd5e1' }}>{doctorForm.experience || 'New'}</span>
+                                <div style={{ display: 'flex', gap: 'var(--space-1)', justifyContent: 'center', marginBottom: 'var(--space-5)', flexWrap: 'wrap' }}>
+                                    <span className="d-chip">{doctorForm.qualification || 'MBBS'}</span>
+                                    <span className="d-chip">{doctorForm.experience || 'New'}</span>
                                 </div>
                                 <button className="d-btn d-btn-outline" onClick={() => setIsEditingProfile(true)}>
                                     <Edit2 size={16} /> Edit Profile
@@ -564,7 +785,7 @@ const Doctors = () => {
                         {/* Section 2: Live Operational Controls */}
                         <div className="d-card">
                             <div className="d-card-header">
-                                <div className="d-card-title"><Activity size={20} color="#3b82f6" /> Live Operational Controls</div>
+                                <div className="d-card-title"><Activity size={18} aria-hidden="true" /> Live operational controls</div>
                             </div>
 
                             <div className="d-status-controls">
@@ -615,17 +836,18 @@ const Doctors = () => {
                                 </div>
                             </div>
 
-                            <div style={{ padding: '1.25rem', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'center' }}>
-                                <button 
-                                    className="d-btn d-btn-outline" 
-                                    style={{ width: '100%', borderColor: '#0d7f6e', color: '#0d7f6e' }}
+                            <div style={{ paddingTop: 'var(--space-4)', marginTop: 'var(--space-4)', borderTop: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'center' }}>
+                                <button
+                                    type="button"
+                                    className="d-btn d-btn-outline"
+                                    style={{ width: '100%' }}
                                     onClick={() => {
                                         if (editingId) {
                                             runAvailabilityAction(() => notifyPatientsOfTime({ doctor_id: editingId }), 'Patient notifications triggered').then(() => showToast('All waiting patients have been notified of their current slots'));
                                         }
                                     }}
                                 >
-                                    <Bell size={16} /> Force Sync All Patient Notifications
+                                    <Bell size={15} aria-hidden="true" /> Sync waiting patient notifications
                                 </button>
                             </div>
                         </div>
@@ -633,18 +855,18 @@ const Doctors = () => {
                         {/* Section 3: Calendar */}
                         <div className="d-card">
                             <div className="d-card-header">
-                                <div className="d-card-title"><CalendarIcon size={20} color="#3b82f6" /> Session Schedule</div>
-                                <button className="d-btn d-btn-primary" onClick={(e) => { saveDoctor(e).then(() => showToast('Schedule saved successfully')); }}>Save Changes</button>
+                                <div className="d-card-title"><CalendarIcon size={18} aria-hidden="true" /> Session schedule</div>
+                                <button type="button" className="d-btn d-btn-primary" onClick={(e) => { saveDoctor(e).then(() => showToast('Schedule saved successfully')); }}>Save changes</button>
                             </div>
 
-                            <h4 style={{ marginBottom: '1rem', color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase' }}>Weekly Recurring Schedule</h4>
-                            <div className="d-calendar" style={{ marginBottom: '2rem' }}>
+                            <h4 style={{ marginBottom: 'var(--space-3)', color: 'var(--fg-muted)', fontSize: 'var(--font-size-xs)', fontWeight: 600 }}>Weekly recurring schedule</h4>
+                            <div className="d-calendar" style={{ marginBottom: 'var(--space-5)' }}>
                                 {['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => {
                                     const dayConf = weeklyConfig?.[day] || { is_active: false, start_time: '10:00', online_limit: 0 };
                                     const isActive = dayConf.is_active;
                                     return (
-                                        <div key={day} className={`d-cal-tile ${isActive ? 'active-bg' : 'absent-bg'}`} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.25rem 0.5rem', cursor: 'default', minHeight: 'auto' }}>
-                                            <div style={{ fontWeight: '700', color: isActive ? '#065f46' : '#991b1b', textTransform: 'uppercase', fontSize: '1.1rem' }}>{day.substring(0, 3)}</div>
+                                        <div key={day} className={`d-cal-tile ${isActive ? 'active-bg' : 'absent-bg'}`} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', padding: 'var(--space-3) var(--space-1)', cursor: 'default', minHeight: 'auto' }}>
+                                            <div className="sj-doc-day-label">{day.substring(0, 3)}</div>
 
                                             <select
                                                 className={isActive ? 'PRESENT' : 'ABSENT'}
@@ -795,7 +1017,7 @@ const Doctors = () => {
                                                             </div>
                                                         </td>
                                                         <td>
-                                                            <button className="d-btn d-btn-outline" style={{ padding: '0.4rem 0.75rem', fontSize: '0.75rem', color: '#3b82f6', borderColor: '#cbd5e1' }}>View</button>
+                                                            <button type="button" className="d-btn d-btn-outline" style={{ padding: '4px 12px', fontSize: 'var(--font-size-xs)' }}>View</button>
                                                         </td>
                                                     </tr>
                                                 )
@@ -808,8 +1030,8 @@ const Doctors = () => {
                     </main>
 
                     {toastMsg && (
-                        <div className="d-toast">
-                            <CheckCircle2 size={20} color="#10b981" />
+                        <div className="d-toast" role="status" aria-live="polite">
+                            <CheckCircle2 size={18} aria-hidden="true" />
                             {toastMsg}
                         </div>
                     )}

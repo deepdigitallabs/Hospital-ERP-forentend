@@ -1,23 +1,21 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import './compact-theme.css';
+import './sanjeevani-theme.css';
 import {
-    LayoutDashboard,
+    Home,
+    Activity,
     Calendar,
     Users,
-    FileText,
     Settings as SettingsIcon,
     Clock,
     Bell,
     Search,
     LogOut,
-    MessageSquare,
+    MessageCircle,
     Stethoscope,
     Shield,
-    Hash,
-    BarChart2,
     TrendingUp,
-    Bell as BellIcon,
     Link as LinkIcon,
     Copy,
     Check,
@@ -25,10 +23,17 @@ import {
     Loader2,
     Menu,
     Clipboard as ClipboardIcon,
-    BookOpen
+    BookOpen,
+    ChevronDown,
+    PanelLeft,
+    LayoutGrid,
+    Plus,
+    LifeBuoy,
+    Sparkles
 } from 'lucide-react';
 
 // Lazy load page components
+const AIChat = lazy(() => import('./pages/AIChat'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Appointments = lazy(() => import('./pages/Appointments'));
 const Patients = lazy(() => import('./pages/Patients'));
@@ -47,7 +52,6 @@ const FeedbackReports = lazy(() => import('./pages/FeedbackReports'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const ClinicalEntry = lazy(() => import('./pages/ClinicalEntry'));
 const ClinicalTemplates = lazy(() => import('./pages/ClinicalTemplates'));
-const ClinicalMasterManagement = lazy(() => import('./pages/ClinicalMasterManagement'));
 
 
 import { hasPermission, getUser, getToken } from './utils/auth';
@@ -65,52 +69,73 @@ const MobileNav = () => {
     ].filter(item => hasPermission(item.permission));
 
     return (
-        <div className="mobile-bottom-nav">
-            {navItems.map((item) => (
-                <Link
-                    key={item.name}
-                    to={item.path}
-                    className={`mobile-nav-item ${location.pathname === item.path ? 'active' : ''}`}
-                >
-                    <item.icon size={22} />
-                    <span>{item.name}</span>
-                </Link>
-            ))}
-        </div>
+        <nav className="mobile-bottom-nav" aria-label="Quick mobile navigation">
+            {navItems.map((item) => {
+                const isActive = location.pathname === item.path;
+                return (
+                    <Link
+                        key={item.name}
+                        to={item.path}
+                        className={`mobile-nav-item ${isActive ? 'active' : ''}`}
+                        aria-current={isActive ? 'page' : undefined}
+                    >
+                        <item.icon size={20} aria-hidden="true" />
+                        <span>{item.name}</span>
+                    </Link>
+                );
+            })}
+        </nav>
     );
 };
 
 
-const Sidebar = ({ onLogout, isCollapsed, isMobileMenuOpen, onMobileClose }) => {
+const ROUTE_TITLES = {
+    '/': 'AI Chat',
+    '/ai-chat': 'AI Chat',
+    '/dashboard': 'Dashboard',
+    '/queue': 'Patient Flow',
+    '/appointments': 'Scheduling',
+    '/bot-interactions': 'Message',
+    '/patients': 'Patients',
+    '/doctors': 'Staff & Clinical Roster',
+    '/clinical-entry': 'E-prescription',
+    '/templates': 'Clinical Templates',
+    '/analytics': 'Analytics',
+    '/notifications': 'Notifications',
+    '/feedback': 'Feedback',
+    '/settings': 'Settings',
+    '/admins': 'Admins'
+};
+
+const Sidebar = ({ onLogout, isCollapsed, onToggleCollapse, isMobileMenuOpen, onMobileClose, unreadCount, onOpenReminder }) => {
     const location = useLocation();
     const user = getUser();
     const displayName = removeSalutation(user.full_name || user.username || 'Admin');
-    const initial = displayName.charAt(0).toUpperCase();
-    const [showLogout, setShowLogout] = useState(false);
+    const [showBrandMenu, setShowBrandMenu] = useState(false);
 
-    const allNavSections = [
-        {
-            items: [
-                { name: 'Dashboard', path: '/', icon: LayoutDashboard, permission: 'view_dashboard' },
-                { name: 'Appointments', path: '/appointments', icon: Calendar, permission: 'view_appointments' },
-                { name: 'Queue Tokens', path: '/queue', icon: Hash, permission: 'view_queue' },
-                { name: 'Patients', path: '/patients', icon: Users, permission: 'view_patients' },
-                { name: 'Doctors', path: '/doctors', icon: Stethoscope, permission: 'view_doctors' },
-                { name: 'E-prescription', path: '/clinical-entry', icon: ClipboardIcon, permission: 'view_mrd' },
-                { name: 'Clinical Templates', path: '/templates', icon: BookOpen, permission: 'view_settings' },
-                { name: 'Clinical Master Data', path: '/master-data', icon: ClipboardIcon, permission: 'view_settings' },
+    const operationsItems = [
+        { name: 'Dashboard', path: '/dashboard', icon: Home, permission: 'view_dashboard' },
+        { name: 'Patient Flow', path: '/queue', icon: Activity, permission: 'view_queue' },
+        { name: 'Scheduling', path: '/appointments', icon: Calendar, permission: 'view_appointments' },
+        { name: 'Message', path: '/bot-interactions', icon: MessageCircle, permission: 'view_bot_hub', badge: unreadCount > 0 ? unreadCount : null },
+    ].filter(item => hasPermission(item.permission));
 
-                { name: 'Reports & Analytics', path: '/analytics', icon: TrendingUp, permission: 'view_reports' },
-                { name: 'Bot & Feedback Hub', path: '/bot-interactions', icon: MessageSquare, permission: 'view_bot_hub' },
-                { name: 'Settings', path: '/settings', icon: SettingsIcon, permission: 'view_settings' },
-            ]
-        }
+    const aiItems = [
+        { name: 'Sanjeevani AI', path: '/', matchPaths: ['/', '/ai-chat'], icon: MessageCircle, isAi: true },
     ];
 
-    const filteredSections = allNavSections.map(section => ({
-        ...section,
-        items: section.items.filter(item => hasPermission(item.permission))
-    })).filter(section => section.items.length > 0);
+    const recordItems = [
+        { name: 'Patients', path: '/patients', icon: Users, permission: 'view_patients' },
+        { name: 'Doctors', path: '/doctors', icon: Stethoscope, permission: 'view_doctors' },
+        { name: 'E-prescription', path: '/clinical-entry', icon: ClipboardIcon, permission: 'view_mrd' },
+        { name: 'Templates', path: '/templates', icon: BookOpen, permission: 'view_settings' },
+        { name: 'Analytics', path: '/analytics', icon: TrendingUp, permission: 'view_reports' },
+    ].filter(item => hasPermission(item.permission));
+
+    const footerItems = [
+        { name: 'Help', path: '/notifications', icon: LifeBuoy, permission: 'view_notifications' },
+        { name: 'Settings', path: '/settings', icon: SettingsIcon, permission: 'view_settings' },
+    ].filter(item => hasPermission(item.permission));
 
     useEffect(() => {
         if (isMobileMenuOpen && onMobileClose) {
@@ -118,99 +143,129 @@ const Sidebar = ({ onLogout, isCollapsed, isMobileMenuOpen, onMobileClose }) => 
         }
     }, [location.pathname]);
 
+    const renderNavItem = (item) => {
+        const isActive = item.matchPaths
+            ? item.matchPaths.includes(location.pathname)
+            : location.pathname === item.path;
+        return (
+            <li key={item.name}>
+                <Link
+                    to={item.path}
+                    className={`sj-nav-item ${isActive ? 'is-active' : ''} ${item.isAi ? 'is-ai-pill' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    title={item.name}
+                >
+                    <item.icon size={17} strokeWidth={1.85} className="sj-nav-icon" aria-hidden="true" />
+                    {!isCollapsed && <span className="sj-nav-label">{item.name}</span>}
+                    {!isCollapsed && item.badge && (
+                        <span className="sj-nav-badge" aria-label={`${item.badge} unread`}>{item.badge}</span>
+                    )}
+                </Link>
+            </li>
+        );
+    };
+
     return (
         <>
-            {isMobileMenuOpen && <div className="mobile-sidebar-overlay" onClick={onMobileClose}></div>}
-            <div className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileMenuOpen ? 'mobile-open' : ''}`}>
-            <div className="sidebar-header-premium">
-                <Link to="/" className="brand-link-modern">
-                    <div className="brand-info-modern">
-                        <span className="brand-name-mini">PediPulse</span>
-                        <span className="brand-desc-mini">Pediatric Care Portal</span>
+            {isMobileMenuOpen && <div className="mobile-sidebar-overlay" onClick={onMobileClose} aria-hidden="true"></div>}
+            <nav
+                aria-label="Primary clinic navigation"
+                className={`sidebar sj-sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileMenuOpen ? 'mobile-open' : ''}`}
+            >
+                <div className="sj-sidebar-top">
+                    <div className="sj-brand-wrap">
+                        <button
+                            type="button"
+                            className="sj-brand-trigger"
+                            onClick={() => setShowBrandMenu(v => !v)}
+                            aria-expanded={showBrandMenu}
+                            aria-label="Sanjeevani workspace menu"
+                        >
+                            <span className="sj-brand-badge" aria-hidden="true">
+                                <Plus size={14} strokeWidth={3} />
+                            </span>
+                            {!isCollapsed && (
+                                <>
+                                    <span className="sj-brand-name">Sanjeevani</span>
+                                    <ChevronDown size={14} className="sj-brand-chevron" aria-hidden="true" />
+                                </>
+                            )}
+                        </button>
+                        {showBrandMenu && (
+                            <div className="sj-popover sj-brand-menu" role="menu">
+                                <div className="sj-popover-header">
+                                    <strong>{displayName}</strong>
+                                    <span>{user.role || 'Staff'}</span>
+                                </div>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setShowBrandMenu(false); onOpenReminder(); }}>
+                                    <Clock size={14} aria-hidden="true" />
+                                    Schedule reminder
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={onLogout}>
+                                    <LogOut size={14} aria-hidden="true" />
+                                    Sign out
+                                </button>
+                            </div>
+                        )}
                     </div>
-                </Link>
-            </div>
+                    <button
+                        type="button"
+                        className="sj-collapse-btn mobile-hide"
+                        onClick={onToggleCollapse}
+                        aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    >
+                        <PanelLeft size={16} aria-hidden="true" />
+                    </button>
+                </div>
 
-            <div className="sidebar-scroll-area">
-                {filteredSections.map((section, idx) => (
-                    <div key={idx} className="nav-section-modern">
-                        <ul className="nav-links-modern">
-                            {section.items.map((item) => {
-                                const isActive = location.pathname === item.path || (item.path === '/' && location.pathname === '');
-                                return (
-                                    <li key={item.name}>
-                                        <Link
-                                            to={item.path}
-                                            className={`nav-item-modern ${isActive ? 'active' : ''}`}
-                                            title={item.name}
-                                        >
-                                            <item.icon size={18} className="nav-icon-v4" />
-                                            <span>{item.name}</span>
-                                            {isActive && <div className="active-indicator-v4" />}
-                                        </Link>
-                                    </li>
-                                );
-                            })}
+                <div className="sj-sidebar-scroll">
+                    {operationsItems.length > 0 && (
+                        <div className="sj-nav-group">
+                            {!isCollapsed && <span className="sj-nav-heading">Operations</span>}
+                            <ul className="sj-nav-list">
+                                {operationsItems.map(renderNavItem)}
+                            </ul>
+                        </div>
+                    )}
+
+                    <div className="sj-nav-group">
+                        {!isCollapsed && <span className="sj-nav-heading">Clinical AI</span>}
+                        <ul className="sj-nav-list">
+                            {aiItems.map(renderNavItem)}
                         </ul>
                     </div>
-                ))}
-            </div>
 
-            <div className="sidebar-footer-premium" style={{ padding: '8px' }}>
-                <div className="user-profile-compact" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: 0, background: 'transparent' }}>
-                    <div 
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
-                        onClick={() => setShowLogout(!showLogout)}
-                    >
-                        <div className="user-avatar-mini" style={{ width: '28px', height: '28px', fontSize: '12px', background: 'linear-gradient(135deg, #0d7f6e 0%, #10b981 100%)', borderRadius: '50%' }}>{initial}</div>
-                        <div className="user-info-mini" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                            <span className="u-name" style={{ fontSize: '11px', fontWeight: 700, color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</span>
-                            <span className="u-role" style={{ fontSize: '9px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>{user.role || 'Staff'}</span>
+                    {recordItems.length > 0 && (
+                        <div className="sj-nav-group">
+                            {!isCollapsed && <span className="sj-nav-heading">Clinic OS</span>}
+                            <ul className="sj-nav-list">
+                                {recordItems.map(renderNavItem)}
+                            </ul>
                         </div>
-                    </div>
-                    {showLogout && (
-                        <button 
-                            onClick={onLogout} 
-                            style={{ 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                justifyContent: 'center', 
-                                gap: '6px', 
-                                width: '100%', 
-                                padding: '6px 10px', 
-                                borderRadius: '6px', 
-                                border: '1px solid #fee2e2', 
-                                background: '#fff5f5', 
-                                color: '#ef4444', 
-                                fontSize: '11px', 
-                                fontWeight: 700, 
-                                cursor: 'pointer',
-                                transition: 'all 0.2s'
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.background = '#fee2e2'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.background = '#fff5f5'; }}
-                            title="Logout"
-                        >
-                            <LogOut size={12} />
-                            <span>Logout</span>
-                        </button>
                     )}
                 </div>
-            </div>
 
-        </div>
+                <div className="sj-sidebar-footer">
+                    <ul className="sj-nav-list">
+                        {footerItems.map(renderNavItem)}
+                    </ul>
+                </div>
+            </nav>
         </>
     );
 };
 
-const Header = ({ onMenuClick }) => {
+const Header = ({ onMenuClick, onLogout, unreadCount, showReminderModal, setShowReminderModal }) => {
+    const location = useLocation();
+    const navigate = useNavigate();
     const user = getUser();
     const displayName = user.full_name || user.username || 'Admin';
-    const displayRole = user.role ? user.role.charAt(0) + user.role.slice(1).toLowerCase() : 'Admin';
     const initial = displayName.charAt(0).toUpperCase();
+    const pageTitle = ROUTE_TITLES[location.pathname] || 'Sanjeevani';
+
     const [showFormModal, setShowFormModal] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-    const [showReminderModal, setShowReminderModal] = useState(false);
     const [reminder, setReminder] = useState({ patient_id: '', doctor_id: '', message: '', scheduled_at: '' });
     const [doctors, setDoctors] = useState([]);
     const [savingReminder, setSavingReminder] = useState(false);
@@ -221,23 +276,55 @@ const Header = ({ onMenuClick }) => {
     const [copied, setCopied] = useState(false);
     const [feedbackCopied, setFeedbackCopied] = useState(false);
     const [isNotifOpen, setIsNotifOpen] = useState(false);
-    const [unreadCount, setUnreadCount] = useState(0);
+    const [isAppsOpen, setIsAppsOpen] = useState(false);
+    const [isNewOpen, setIsNewOpen] = useState(false);
+    const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+
+    const [globalSearch, setGlobalSearch] = useState('');
+    const [globalResults, setGlobalResults] = useState([]);
+    const [globalSearching, setGlobalSearching] = useState(false);
+    const searchInputRef = useRef(null);
 
     const publicFormUrl = `${window.location.origin}/register-form`;
     const feedbackFormUrl = `${window.location.origin}/feedback-form`;
 
     useEffect(() => {
-        const fetchUnread = async () => {
-            try {
-                const res = await getNotifications({ status: 'UNREAD' });
-                setUnreadCount(res.data?.data?.length || 0);
-            } catch (err) { }
-        };
-        fetchUnread();
         getDoctors({ all: true }).then(r => setDoctors(r.data?.data || [])).catch(() => { });
-        const interval = setInterval(fetchUnread, 60000); // Check every minute
-        return () => clearInterval(interval);
     }, []);
+
+    useEffect(() => {
+        const handleKey = (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                searchInputRef.current?.focus();
+            } else if (e.key === 'Escape') {
+                setIsAppsOpen(false);
+                setIsNewOpen(false);
+                setIsUserMenuOpen(false);
+                setGlobalResults([]);
+            }
+        };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+    }, []);
+
+    const handleGlobalSearch = async (val) => {
+        setGlobalSearch(val);
+        if (val.trim().length < 2) {
+            setGlobalResults([]);
+            return;
+        }
+        setGlobalSearching(true);
+        try {
+            const res = await searchPatients(val.trim());
+            const list = res.data?.data || res.data || [];
+            setGlobalResults(Array.isArray(list) ? list.slice(0, 6) : []);
+        } catch {
+            setGlobalResults([]);
+        } finally {
+            setGlobalSearching(false);
+        }
+    };
 
     const handleScheduleReminder = async (e) => {
         e.preventDefault();
@@ -249,11 +336,10 @@ const Header = ({ onMenuClick }) => {
         try {
             const pIds = [...selectedPatients.map(p => p.patient_id)];
             if (reminder.patient_id && !pIds.includes(reminder.patient_id)) {
-                // If the user typed an ID directly instead of using search
                 pIds.push(reminder.patient_id);
             }
 
-            await Promise.all(pIds.map(pId => 
+            await Promise.all(pIds.map(pId =>
                 scheduleReminder({ ...reminder, patient_id: pId })
             ));
 
@@ -282,54 +368,163 @@ const Header = ({ onMenuClick }) => {
         });
     };
 
+    const closeAllMenus = () => {
+        setIsAppsOpen(false);
+        setIsNewOpen(false);
+        setIsUserMenuOpen(false);
+        setIsNotifOpen(false);
+    };
+
     return (
         <>
-            <header className="header" style={{ height: '48px', padding: '0 1.5rem' }}>
-                <div className="header-left" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <button className="mobile-menu-btn" onClick={onMenuClick}>
-                        <Menu size={20} color="#64748b" />
+            <header className="sj-header">
+                <div className="sj-header-left">
+                    <button
+                        type="button"
+                        className="mobile-menu-btn sj-icon-circle"
+                        onClick={onMenuClick}
+                        aria-label="Open navigation menu"
+                    >
+                        <Menu size={18} aria-hidden="true" />
                     </button>
-                    <div className="header-welcome-msg" style={{ fontSize: '1rem', fontWeight: 600, color: '#334155' }}>
-                        Welcome back, <span style={{ color: '#0d7f6e', fontWeight: 700 }}>{displayName}</span>
-                    </div>
-                    <div className="header-date" style={{ fontSize: '0.875rem', color: '#64748b', background: '#f1f5f9', padding: '4px 12px', borderRadius: '20px', fontWeight: 500 }}>
-                        {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
-                    </div>
+                    <span className="sj-page-title">{pageTitle}</span>
                 </div>
 
-                <div className="header-right" style={{ gap: '0.75rem' }}>
-                    {/* Scheduled Reminder Button */}
-                    <button
-                        onClick={() => setShowReminderModal(true)}
-                        className="mobile-hide header-btn-feedback"
-                        style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)', border: 'none', color: '#fff', gap: '6px' }}
-                    >
-                        <Clock size={16} />
-                        Reminder
-                    </button>
+                <div className="sj-header-right">
+                    <div className="sj-search-wrap mobile-hide">
+                        <label htmlFor="sj-global-search" className="sr-only">Search patients, ABHA ID, or prescriptions</label>
+                        <input
+                            ref={searchInputRef}
+                            id="sj-global-search"
+                            type="search"
+                            className="sj-search-input"
+                            placeholder="Search patients, ABHA ID, Rx..."
+                            value={globalSearch}
+                            onChange={(e) => handleGlobalSearch(e.target.value)}
+                        />
+                        <kbd className="sj-kbd-chip" aria-hidden="true">⌘ K</kbd>
+                        {(globalSearching || globalResults.length > 0) && (
+                            <div className="sj-popover sj-search-popover" role="listbox" aria-label="Search results">
+                                {globalSearching && <div className="sj-popover-empty">Searching patients...</div>}
+                                {!globalSearching && globalResults.map((p) => (
+                                    <button
+                                        key={p.patient_id || p._id}
+                                        type="button"
+                                        className="sj-popover-item sj-search-row"
+                                        onClick={() => {
+                                            setGlobalResults([]);
+                                            setGlobalSearch('');
+                                            navigate('/patients');
+                                        }}
+                                    >
+                                        <span>{removeSalutation(p.child_name || p.name || 'Patient')}</span>
+                                        <span className="sj-ai-lookup-meta">{p.patient_id || p.parent_mobile || ''}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
-                    {/* Public Form Button */}
-                    <button
-                        onClick={() => setShowFormModal(true)}
-                        className="mobile-hide header-btn-public"
-                    >
-                        <LinkIcon size={16} />
-                        Public Form
-                    </button>
+                    <div className="sj-menu-anchor mobile-hide">
+                        <button
+                            type="button"
+                            className="sj-icon-circle"
+                            aria-label="Quick clinic tools"
+                            aria-expanded={isAppsOpen}
+                            onClick={() => { const next = !isAppsOpen; closeAllMenus(); setIsAppsOpen(next); }}
+                        >
+                            <LayoutGrid size={17} aria-hidden="true" />
+                        </button>
+                        {isAppsOpen && (
+                            <div className="sj-popover" role="menu">
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsAppsOpen(false); setShowReminderModal(true); }}>
+                                    <Clock size={14} aria-hidden="true" />
+                                    Schedule reminder
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsAppsOpen(false); setShowFormModal(true); }}>
+                                    <LinkIcon size={14} aria-hidden="true" />
+                                    Public registration form
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsAppsOpen(false); setShowFeedbackModal(true); }}>
+                                    <MessageCircle size={14} aria-hidden="true" />
+                                    Patient feedback form
+                                </button>
+                            </div>
+                        )}
+                    </div>
 
-                    {/* Feedback Form Button */}
-                    <button
-                        onClick={() => setShowFeedbackModal(true)}
-                        className="mobile-hide header-btn-feedback"
-                    >
-                        <MessageSquare size={16} />
-                        Feedback Form
-                    </button>
-
-                    <div className="mobile-hide header-bell-container" onClick={() => setIsNotifOpen(!isNotifOpen)} style={{ position: 'relative', cursor: 'pointer' }}>
-                        <Bell size={22} color={isNotifOpen ? "#0d7f6e" : "#64748b"} />
-                        {unreadCount > 0 && <span className="header-bell-dot">{unreadCount}</span>}
+                    <div className="sj-menu-anchor mobile-hide">
+                        <button
+                            type="button"
+                            className="sj-icon-circle"
+                            onClick={() => { const next = !isNotifOpen; closeAllMenus(); setIsNotifOpen(next); }}
+                            aria-label={unreadCount > 0 ? `Open notifications (${unreadCount} unread)` : 'Open notifications'}
+                            aria-expanded={isNotifOpen}
+                        >
+                            <Bell size={17} aria-hidden="true" />
+                            {unreadCount > 0 && <span className="sj-notif-dot" aria-hidden="true">{unreadCount}</span>}
+                        </button>
                         <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
+                    </div>
+
+                    <div className="sj-menu-anchor">
+                        <button
+                            type="button"
+                            className="sj-new-pill-btn"
+                            aria-expanded={isNewOpen}
+                            onClick={() => { const next = !isNewOpen; closeAllMenus(); setIsNewOpen(next); }}
+                        >
+                            <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+                            <span>New</span>
+                        </button>
+                        {isNewOpen && (
+                            <div className="sj-popover" role="menu">
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsNewOpen(false); navigate('/appointments'); }}>
+                                    <Calendar size={14} aria-hidden="true" />
+                                    New appointment
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsNewOpen(false); navigate('/patients'); }}>
+                                    <Users size={14} aria-hidden="true" />
+                                    Enroll patient
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsNewOpen(false); navigate('/clinical-entry'); }}>
+                                    <ClipboardIcon size={14} aria-hidden="true" />
+                                    E-prescription
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsNewOpen(false); setShowReminderModal(true); }}>
+                                    <Clock size={14} aria-hidden="true" />
+                                    Schedule reminder
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="sj-menu-anchor mobile-hide">
+                        <button
+                            type="button"
+                            className="sj-avatar-btn"
+                            aria-label={`Account menu for ${displayName}`}
+                            aria-expanded={isUserMenuOpen}
+                            onClick={() => { const next = !isUserMenuOpen; closeAllMenus(); setIsUserMenuOpen(next); }}
+                        >
+                            {initial}
+                        </button>
+                        {isUserMenuOpen && (
+                            <div className="sj-popover" role="menu">
+                                <div className="sj-popover-header">
+                                    <strong>{displayName}</strong>
+                                    <span>{user.role || 'Staff'}</span>
+                                </div>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={() => { setIsUserMenuOpen(false); navigate('/settings'); }}>
+                                    <SettingsIcon size={14} aria-hidden="true" />
+                                    Settings
+                                </button>
+                                <button type="button" role="menuitem" className="sj-popover-item" onClick={onLogout}>
+                                    <LogOut size={14} aria-hidden="true" />
+                                    Sign out
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </header>
@@ -650,6 +845,22 @@ const ProtectedRoute = ({ children, permission }) => {
 const App = () => {
     const [isAuthenticated, setIsAuthenticated] = useState(!!getToken());
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [showReminderModal, setShowReminderModal] = useState(false);
+
+    useEffect(() => {
+        if (!isAuthenticated) return;
+        const fetchUnread = async () => {
+            try {
+                const res = await getNotifications({ status: 'UNREAD' });
+                setUnreadCount(res.data?.data?.length || 0);
+            } catch { }
+        };
+        fetchUnread();
+        const interval = setInterval(fetchUnread, 60000);
+        return () => clearInterval(interval);
+    }, [isAuthenticated]);
 
     const handleLogin = (token) => {
         setIsAuthenticated(true);
@@ -697,12 +908,28 @@ const App = () => {
 
                     {/* Admin Layout Routes */}
                     <Route path="/*" element={
-                        <div className="app-container">
-                            <Sidebar onLogout={handleLogout} isCollapsed={false} isMobileMenuOpen={isMobileMenuOpen} onMobileClose={() => setIsMobileMenuOpen(false)} />
-                            <main className="main-content">
-                                <Header onMenuClick={() => setIsMobileMenuOpen(true)} />
+                        <div className={`app-container ${isSidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
+                            <Sidebar
+                                onLogout={handleLogout}
+                                isCollapsed={isSidebarCollapsed}
+                                onToggleCollapse={() => setIsSidebarCollapsed(c => !c)}
+                                isMobileMenuOpen={isMobileMenuOpen}
+                                onMobileClose={() => setIsMobileMenuOpen(false)}
+                                unreadCount={unreadCount}
+                                onOpenReminder={() => setShowReminderModal(true)}
+                            />
+                            <main className="main-content sj-main-content">
+                                <Header
+                                    onMenuClick={() => setIsMobileMenuOpen(true)}
+                                    onLogout={handleLogout}
+                                    unreadCount={unreadCount}
+                                    showReminderModal={showReminderModal}
+                                    setShowReminderModal={setShowReminderModal}
+                                />
                                 <Routes>
-                                    <Route path="/" element={<ProtectedRoute permission="view_dashboard"><Dashboard /></ProtectedRoute>} />
+                                    <Route path="/" element={<AIChat />} />
+                                    <Route path="/ai-chat" element={<AIChat />} />
+                                    <Route path="/dashboard" element={<ProtectedRoute permission="view_dashboard"><Dashboard /></ProtectedRoute>} />
                                     <Route path="/appointments" element={<ProtectedRoute permission="view_appointments"><Appointments /></ProtectedRoute>} />
 
                                     <Route path="/patients" element={<ProtectedRoute permission="view_patients"><Patients /></ProtectedRoute>} />
@@ -711,7 +938,6 @@ const App = () => {
                                     <Route path="/admins" element={<ProtectedRoute permission="view_admins"><Admins /></ProtectedRoute>} />
                                     <Route path="/clinical-entry" element={<ProtectedRoute permission="view_mrd"><ClinicalEntry /></ProtectedRoute>} />
                         <Route path="/templates" element={<ProtectedRoute permission="view_settings"><ClinicalTemplates /></ProtectedRoute>} />
-                        <Route path="/master-data" element={<ProtectedRoute permission="view_settings"><ClinicalMasterManagement /></ProtectedRoute>} />
 
                                     <Route path="/queue" element={<ProtectedRoute permission="view_queue"><QueueDisplay /></ProtectedRoute>} />
                                     <Route path="/reports" element={<Navigate to="/analytics" replace />} />

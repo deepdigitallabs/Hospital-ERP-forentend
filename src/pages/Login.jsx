@@ -56,24 +56,28 @@ const Login = ({ onLogin }) => {
 
             <div className="glass-login-card">
                 <div className="glass-logo-container">
-                    <div className="glass-logo-box">
-                        <Stethoscope size={32} strokeWidth={2.5} />
+                    <div className="glass-logo-box" aria-hidden="true">
+                        <Stethoscope size={24} strokeWidth={2} />
                     </div>
-                    <span className="glass-logo-text">PediPulse</span>
+                    <span className="glass-logo-text">Sanjeevani</span>
                 </div>
 
                 <h2>Welcome back</h2>
+                <p className="sanjeevani-login-subtitle">Clinical OS &amp; AI</p>
 
                 <form onSubmit={handleSubmit}>
-                    {error && <div className="glass-error">{error}</div>}
+                    {error && <div className="glass-error" role="alert">{error}</div>}
 
                     <div className="glass-form-group">
+                        <label htmlFor="login-email" className="sanjeevani-field-label">Email address</label>
                         <div className="glass-input-wrapper">
-                            <Mail className="input-icon" size={20} />
+                            <Mail className="input-icon" size={18} aria-hidden="true" />
                             <input
+                                id="login-email"
                                 type="email"
                                 className="glass-input"
-                                placeholder="Email Address"
+                                placeholder="e.g., doctor@clinic.org"
+                                autoComplete="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
@@ -82,12 +86,15 @@ const Login = ({ onLogin }) => {
                     </div>
 
                     <div className="glass-form-group">
+                        <label htmlFor="login-password" className="sanjeevani-field-label">Password</label>
                         <div className="glass-input-wrapper">
-                            <Lock className="input-icon" size={20} />
+                            <Lock className="input-icon" size={18} aria-hidden="true" />
                             <input
+                                id="login-password"
                                 type={showPassword ? 'text' : 'password'}
                                 className="glass-input"
-                                placeholder="Password"
+                                placeholder="Enter password"
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 required
@@ -95,9 +102,10 @@ const Login = ({ onLogin }) => {
                             <button
                                 type="button"
                                 className="eye-toggle"
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
                                 onClick={() => setShowPassword(!showPassword)}
                             >
-                                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                             </button>
                         </div>
                     </div>

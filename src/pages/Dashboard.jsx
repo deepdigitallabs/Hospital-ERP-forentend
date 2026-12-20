@@ -32,24 +32,20 @@ import {
 import { hasPermission, getUser } from '../utils/auth';
 import { getAppointments } from '../api/index';
 
-const StatCard = ({ title, value, icon: Icon, color, loading, trend }) => {
-    let trendColor = '#3b82f6';
-    if (trend > 0) trendColor = '#10b981';
-    else if (trend < 0) trendColor = '#ef4444';
-
+const StatCard = ({ title, value, icon: Icon, loading, trend }) => {
     return (
         <div className="stat-card-v4">
-            <div className="stat-icon-v4" style={{ backgroundColor: `${color}15`, color: color }}>
-                <Icon size={24} />
+            <div className="stat-icon-v4" aria-hidden="true">
+                <Icon size={20} />
             </div>
             <div className="stat-info-v4">
                 <span className="stat-label-v4">{title}</span>
                 <div className="stat-value-v4">
-                    {loading ? <div className="skeleton-pulse" style={{ height: '32px', width: '60px', borderRadius: '6px' }}></div> : value}
+                    {loading ? <div className="skeleton-pulse" style={{ height: '28px', width: '56px', borderRadius: 'var(--radius-xs)' }}></div> : value}
                 </div>
                 {trend !== undefined && (
-                    <div className="stat-trend-v4" style={{ color: trendColor }}>
-                        {trend > 0 ? '+' : ''}{trend}% in last 7 days
+                    <div className="stat-trend-v4">
+                        {trend > 0 ? `+${trend}%` : `${trend}%`} in last 7 days
                     </div>
                 )}
             </div>
@@ -57,28 +53,28 @@ const StatCard = ({ title, value, icon: Icon, color, loading, trend }) => {
     );
 };
 
-const QuickAction = ({ label, icon, to, color, description }) => (
+const QuickAction = ({ label, icon, to, description }) => (
     <Link to={to} className="action-btn-v3">
-        <div className="action-icon-v3" style={{ color }}>{icon}</div>
+        <div className="action-icon-v3" aria-hidden="true">{icon}</div>
         <div className="action-text-v3">
             <span className="action-name-v3">{label}</span>
             <span className="action-desc-v3">{description}</span>
         </div>
-        <ChevronRight size={18} style={{ marginLeft: 'auto', color: '#cbd5e1' }} />
+        <ChevronRight size={16} aria-hidden="true" style={{ marginLeft: 'auto', color: 'var(--fg-muted)' }} />
     </Link>
 );
 
-const MonitorItem = ({ title, status, icon: Icon, color, badge }) => (
+const MonitorItem = ({ title, status, icon: Icon, badge }) => (
     <div className="monitor-item-v3">
-        <div className="monitor-icon-v3" style={{ background: `${color}10`, color }}>
-            <Icon size={20} />
+        <div className="monitor-icon-v3" aria-hidden="true">
+            <Icon size={18} />
         </div>
         <div className="monitor-info-v3">
             <div className="monitor-title-v3">{title}</div>
             <div className="monitor-status-v3">{status}</div>
         </div>
         {badge && (
-            <div className={badge === 'Critical' ? 'pulse-red' : 'badge-v3'} style={{ background: color }}>
+            <div className={badge === 'Critical' ? 'pulse-red' : 'badge-v3'}>
                 {badge !== 'Critical' && badge}
             </div>
         )}
@@ -219,39 +215,44 @@ const Dashboard = () => {
                     <h1>Admin Dashboard</h1>
                     <p>Real-time analytics and management overview</p>
                 </div>
-                <div className="header-right-v4">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '6px 14px', height: '42px' }}>
-                        <Calendar size={16} style={{ color: '#0d7f6e', flexShrink: 0 }} />
+                <div className="header-right-v4" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                    <label htmlFor="dashboard-date-filter" className="sr-only">Filter appointments by date</label>
+                    <div className="sanjeevani-date-control">
+                        <Calendar size={15} aria-hidden="true" style={{ color: 'var(--fg-default)', flexShrink: 0 }} />
                         <input
+                            id="dashboard-date-filter"
                             type="date"
                             value={selectedDate}
                             onChange={e => setSelectedDate(e.target.value)}
-                            style={{ border: 'none', outline: 'none', fontSize: '13px', fontWeight: 600, color: '#000000', background: 'transparent', cursor: 'pointer' }}
+                            style={{ cursor: 'pointer' }}
                         />
                     </div>
-                    <button 
-                        onClick={fetchData} 
-                        className="btn-header-v4" 
-                        style={{ height: '42px', width: '42px', padding: 0, justifyContent: 'center' }}
+                    <button
+                        type="button"
+                        onClick={fetchData}
+                        className="btn-header-v4"
+                        aria-label="Refresh dashboard data"
+                        aria-busy={loading}
+                        style={{ minWidth: '36px', padding: 0 }}
                     >
-                        <RefreshCw size={20} className={loading ? 'animate-spin' : ''} />
+                        <RefreshCw size={16} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
                     </button>
                 </div>
             </div>
 
             {error && (
-                <div className="error-banner-premium" style={{ marginBottom: '20px', borderRadius: '12px' }}>
-                    <AlertCircle size={20} />
+                <div className="error-banner-premium" role="alert" style={{ marginBottom: 'var(--space-5)' }}>
+                    <AlertCircle size={18} aria-hidden="true" />
                     <span>{error}</span>
-                    <button onClick={() => setError(null)} className="error-close-btn">×</button>
+                    <button type="button" onClick={() => setError(null)} className="error-close-btn" aria-label="Dismiss notice">×</button>
                 </div>
             )}
 
-            <div className="stats-grid-v4" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: '24px' }}>
-                {hasPermission('view_patients') && <StatCard title="Total Patients" value={data.stats.totalPatients} icon={Users} color="#0d7f6e" loading={loading} trend={data.trends.totalPatients} />}
-                {hasPermission('view_appointments') && <StatCard title="Today's Visits" value={data.stats.todayVisits} icon={Calendar} color="#f59e0b" loading={loading} trend={data.trends.todayVisits} />}
-                <StatCard title="Completed" value={data.stats.completed} icon={CheckCircle} color="#10b981" loading={loading} trend={data.trends.completed} />
-                <StatCard title="Pending" value={data.stats.pending} icon={Clock} color="#ef4444" loading={loading} trend={data.trends.pending} />
+            <div className="stats-grid-v4" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 'var(--space-5)', gap: 'var(--space-4)' }}>
+                {hasPermission('view_patients') && <StatCard title="Total Patients" value={data.stats.totalPatients} icon={Users} loading={loading} trend={data.trends.totalPatients} />}
+                {hasPermission('view_appointments') && <StatCard title="Today's Visits" value={data.stats.todayVisits} icon={Calendar} loading={loading} trend={data.trends.todayVisits} />}
+                <StatCard title="Completed" value={data.stats.completed} icon={CheckCircle} loading={loading} trend={data.trends.completed} />
+                <StatCard title="Pending" value={data.stats.pending} icon={Clock} loading={loading} trend={data.trends.pending} />
             </div>
 
             <div className="dashboard-layout-v3">
@@ -274,13 +275,12 @@ const Dashboard = () => {
                                 <p>Optimizing schedule view...</p>
                             </div>
                         ) : data.appointments.length === 0 ? (
-                            <div className="empty-state-premium-v2" style={{ background: 'transparent' }}>
-                                <div className="empty-icon-motion">
-                                    <div className="ring-pulse"></div>
-                                    <Calendar size={48} />
+                            <div className="empty-state-premium-v2">
+                                <div className="empty-icon-motion" aria-hidden="true">
+                                    <Calendar size={36} />
                                 </div>
-                                <h4 style={{ fontSize: '1.5rem', fontWeight: 900 }}>Clean Slate</h4>
-                                <p style={{ color: '#64748b', fontWeight: 600 }}>No bookings currently scheduled for this slot.</p>
+                                <h4>No appointments scheduled</h4>
+                                <p>No bookings are currently scheduled for this date.</p>
                             </div>
                         ) : (
                             <div className="table-wrapper-v3">
@@ -312,15 +312,15 @@ const Dashboard = () => {
                                                     </div>
                                                 </td>
                                                 <td>
-                                                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#000000', background: '#f1f5f9', padding: '3px 8px', borderRadius: '6px' }}>
+                                                    <span className="sanjeevani-id-pill">
                                                         {appt.patient_id || '—'}
                                                     </span>
                                                 </td>
                                                 <td>
                                                     <div className="time-pill-v3">
-                                                        <div style={{ color: '#000000', fontSize: '13px', fontWeight: '600' }}>
+                                                        <span>
                                                             {appt.appointment_time || '—'}
-                                                        </div>
+                                                        </span>
                                                     </div>
                                                 </td>
                                                 <td>
@@ -341,38 +341,35 @@ const Dashboard = () => {
                     <div className="sidebar-card-v3">
                         <h4>Quick Actions</h4>
                         <div className="action-stack-v3">
-                            {hasPermission('view_patients') && <QuickAction label="Enroll Patient" description="Add new medical profile" icon="👶" to="/patients" color="#0d7f6e" />}
-                            {hasPermission('view_appointments') && <QuickAction label="Book Appointment" description="Schedule a visit slot" icon="📅" to="/appointments" color="#0ea5e9" />}
-                            {hasPermission('view_mrd') && <QuickAction label="Medical Records" description="Access patient history" icon="🗂️" to="/mrd" color="#10b981" />}
+                            {hasPermission('view_patients') && <QuickAction label="Enroll patient" description="Add new medical profile" icon="+" to="/patients" />}
+                            {hasPermission('view_appointments') && <QuickAction label="Book appointment" description="Schedule a visit slot" icon="→" to="/appointments" />}
+                            {hasPermission('view_mrd') && <QuickAction label="Medical records" description="Access patient history" icon="≡" to="/clinical-entry" />}
                         </div>
                     </div>
 
                     <div className="sidebar-card-v3">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                            <h4 style={{ margin: 0 }}>Live Monitoring</h4>
-                            <div className="pulse-red"></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
+                            <h4 style={{ margin: 0 }}>Live monitoring</h4>
+                            <div className="pulse-red" aria-hidden="true"></div>
                         </div>
                         <div className="monitoring-stack-v3">
                             {hasPermission('view_bot_hub') && (
                                 <MonitorItem
-                                    title="Bot Interactions"
+                                    title="Bot interactions"
                                     status={`${data.botInteractions} new unregistered inquiries`}
                                     icon={MessageSquare}
-                                    color="#0d7f6e"
                                     badge={data.botInteractions > 0 ? data.botInteractions : null}
                                 />
                             )}
                             <MonitorItem
-                                title="Cloud Messaging"
-                                status="Automated via n8n"
+                                title="Clinic messaging"
+                                status="Automated via persistent queue"
                                 icon={Zap}
-                                color="#f59e0b"
                             />
                             <MonitorItem
-                                title="Clinic Engine"
-                                status={data.systemStatus === 'Healthy' ? "All systems operational" : "System Degraded"}
+                                title="Clinic engine"
+                                status={data.systemStatus === 'Healthy' ? "All systems operational" : "System degraded"}
                                 icon={Shield}
-                                color={data.systemStatus === 'Healthy' ? "#10b981" : "#ef4444"}
                             />
                         </div>
                     </div>

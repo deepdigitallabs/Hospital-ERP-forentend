@@ -167,10 +167,11 @@
     transition: all 0.2s;
 }
 
-.d-input-group input:focus, .d-input-group select:focus {
-    outline: none;
-    border-color: #3b82f6;
-    background: #ffffff;
+.d-input-group input:focus-visible, .d-input-group select:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+    border-color: var(--border-strong);
+    background: var(--bg-panel);
 }
 .d-identity-form .d-input-group input:disabled {
     background: transparent !important;

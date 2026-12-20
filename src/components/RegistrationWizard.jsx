@@ -33,16 +33,16 @@ const RegistrationWizard = ({ onComplete, onCancel, submitting }) => {
         {
             id: 1,
             field: 'salutation',
-            title: "How should we address the child?",
+            title: "How should we address the patient?",
             type: 'selection',
-            options: ['Master', 'Miss', 'Baby', 'Baby of', 'Mr.', 'Ms.'],
-            icon: <Baby size={24} />,
+            options: ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Master', 'Miss', 'Baby', 'Baby of'],
+            icon: <User size={24} />,
             validate: (val) => val ? null : "Please select a salutation"
         },
         {
             id: 2,
             field: 'first_name',
-            title: "Child's First Name",
+            title: "Patient's First Name",
             placeholder: "e.g. Arjun",
             icon: <User size={24} />,
             validate: (val) => val.length >= 2 ? null : "First name is required (min 2 chars)",

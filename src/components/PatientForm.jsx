@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import '../glass-landing.css';
 
-const SALUTATIONS = ['Baby', 'Baby of', 'Mr.', 'Mrs.', 'Ms.', 'Master', 'Miss', 'Dr.'];
+const SALUTATIONS = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Master', 'Miss', 'Baby', 'Baby of'];
 const COMM_PREFERENCES = ['WhatsApp', 'SMS', 'Email'];
 
 export const EMPTY_FORM = {
@@ -68,30 +68,30 @@ const PatientForm = ({
                 </button>
             </div>
 
-            {/* ── Section 1: Child Identification ── */}
+            {/* ── Section 1: Patient Details ── */}
             <div className="reg-section">
-                <h2 className="reg-section-title">Child Identification</h2>
+                <h2 className="reg-section-title">Patient Details</h2>
                 
                 <div className="reg-gender-row">
                     <button
                         type="button"
-                        className={`reg-gender-card ${safeForm.gender === 'boy' ? 'selected' : ''}`}
-                        onClick={() => setForm({ ...safeForm, gender: 'boy', salutation: 'Baby' })}
+                        className={`reg-gender-card ${safeForm.gender === 'male' || safeForm.gender === 'boy' ? 'selected' : ''}`}
+                        onClick={() => setForm({ ...safeForm, gender: 'male' })}
                     >
-                        <div className="reg-gender-avatar">
-                            <img src="/boy_avatar.png" alt="Boy" />
+                        <div className="reg-gender-avatar sj-gender-icon-tile" aria-hidden="true">
+                            <User size={22} strokeWidth={1.8} />
                         </div>
-                        <span className="reg-gender-label">Boy</span>
+                        <span className="reg-gender-label">Male</span>
                     </button>
                     <button
                         type="button"
-                        className={`reg-gender-card ${safeForm.gender === 'girl' ? 'selected' : ''}`}
-                        onClick={() => setForm({ ...safeForm, gender: 'girl', salutation: 'Baby' })}
+                        className={`reg-gender-card ${safeForm.gender === 'female' || safeForm.gender === 'girl' ? 'selected' : ''}`}
+                        onClick={() => setForm({ ...safeForm, gender: 'female' })}
                     >
-                        <div className="reg-gender-avatar">
-                            <img src="/girl_avatar.png" alt="Girl" />
+                        <div className="reg-gender-avatar sj-gender-icon-tile" aria-hidden="true">
+                            <User size={22} strokeWidth={1.8} />
                         </div>
-                        <span className="reg-gender-label">Girl</span>
+                        <span className="reg-gender-label">Female</span>
                     </button>
                 </div>
 
@@ -158,14 +158,15 @@ const PatientForm = ({
                 </div>
             </div>
 
-            {/* ── Section 2: Parental Details ── */}
+            {/* ── Section 2: Family & Emergency Contact ── */}
             <div className="reg-section">
-                <h2 className="reg-section-title">Parental Details</h2>
+                <h2 className="reg-section-title">Family / Emergency Contact</h2>
                 <div className="reg-grid-2">
                     <div className="reg-field">
-                        <label className="reg-label">Father's Name *</label>
+                        <label className="reg-label">Primary Contact / Guardian *</label>
                         <input
                             name="father_name"
+                            placeholder="Spouse, parent, or guardian"
                             className={`reg-input ${errors.father_name ? 'has-error' : ''}`}
                             value={safeForm.father_name}
                             onBlur={onBlur}
@@ -174,9 +175,10 @@ const PatientForm = ({
                         {errors.father_name && <p className="reg-err">{errors.father_name}</p>}
                     </div>
                     <div className="reg-field">
-                        <label className="reg-label">Mother's Name *</label>
+                        <label className="reg-label">Secondary / Emergency Contact *</label>
                         <input
                             name="mother_name"
+                            placeholder="Family member or caretaker"
                             className={`reg-input ${errors.mother_name ? 'has-error' : ''}`}
                             value={safeForm.mother_name}
                             onBlur={onBlur}
