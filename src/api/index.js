@@ -213,6 +213,7 @@ export const scheduleReminder = (data) => api.post('/reminders/schedule', data);
 export const getAiStatus = () => api.get('/ai/status');
 export const generateAiDraft = (data) => api.post('/ai/draft', data);
 export const confirmAiDraft = (draftId, data) => api.post(`/ai/drafts/${draftId}/confirm`, data);
+
 export const getUnregisteredInteractions = () => api.get('/bot/interactions/unregistered');
 export const getPendingMessages = () => api.get('/messages/messages/pending');
 export const getPatientByWa = (wa_id) => api.get(`/patients/by-wa/${wa_id}`);

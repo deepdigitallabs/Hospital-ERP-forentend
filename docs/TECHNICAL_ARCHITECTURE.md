@@ -3,14 +3,14 @@
 
 **Platform:** Sanjeevani — Clinical OS & AI  
 **Repositories:** `Hospital-ERP-forentend` (Vite + React SPA) · `Hospital-ERP-Backend` (Node.js + Express REST API)  
-**Document Version:** 3.7 (Appendix B — End-to-End Flows F-01–F-38, Sequence Diagrams & Error Codes)  
+**Document Version:** 3.8 (Removed HRM / HR & Credentials module)  
 **Last Updated:** 21 December 2026  
 **Deployment Scope:** **Internal product for our own clinics** (one deployment per clinic; multi-tenant SaaS is an optional future track — see `Section 2.3`)  
 **Classification:** Internal — Engineering & Executive Leadership  
 
 ---
 
-## Executive Snapshot: Top 6 Risks & CTO Asks
+## Executive Snapshot: Top 5 Risks & CTO Asks
 
 | # | Top Risk | Score | Impact if Unresolved | Immediate Ask / Decision Needed |
 | --- | --- | :---: | --- | --- |
@@ -19,7 +19,6 @@
 | **3** | **Plaintext Encryption Fallback & Unpeppered Phone Hashes** | **20/25** | Missing key silently stores plaintext PII; 10-digit SHA-256 brute-forced in seconds | **Approve key rotation sprint** (`AES-256-GCM` fail-fast + `HMAC-SHA256` external pepper) |
 | **4** | **Self-Hosted MedGemma 2 GPU Budget & CDSCO Scope** | **16/25** | Unbudgeted GPU spend (`$350–$1,400+/mo`) or unintended SaMD regulatory exposure | **Decide AI hosting tier** (dedicated GPU vs. quantized small-GPU/on-prem) + engage regulatory counsel before AI launch |
 | **5** | **Dual-Store Drift & In-Process Cron/Queue** | **16/25** | Split-brain data across Mongo/Postgres; duplicate 8 AM WhatsApp reminders when scaled | **Sign off on Postgres day-one rule** for all new tables + Phase 2 cut-over (no cross-DB transactions) |
-| **6** | **HRM Deferral & Internal Scope Decision** | **12/25** | Building HRM early delays Phase 0 security & first production clinic go-live | **Confirm HRM Sprint 1 starts after Phase 0 + first production go-live** (external payroll CSV export; no PAN/bank/Aadhaar stored) |
 
 ---
 
@@ -38,6 +37,7 @@
 | **v3.5** | 21 Dec 2026 | Engineering | Pending CTO | Refined Appendix A & ER diagram with `leave_types`, `leave_balances`, `holidays`, `shift_assignments`, `payout_rules`, encrypted credential numbers, `half_day`, immutable `locked_at` payout snapshots, finalized `/api/v1/hr/*` routes, 4-sprint build order, and leave-to-slot-blocking workflow; explicitly marked multi-clinic HR settings out of scope |
 | **v3.6** | 21 Dec 2026 | Engineering | Pending CTO | Fixed **cross-DB leave/payout workflow** via Postgres `hr_outbox_events`; switched money to **`Decimal(12,2)`**, dropped `PERCENTAGE` mode in v1, added **`PayoutLineItem`** + rule non-overlap; derived credential status from `expires_on` + safe rollout flag; session-based attendance with `@db.Date` & **`Asia/Kolkata`**; leave row locking & cancellation rules; explicit Mongo logical-ref note; dropped unnecessary PAN/bank/Aadhaar fields; unified `EmploymentType`, additive roles + maker-checker, DPDP employee legitimate-use wording ⚠️, internal-product scope statement, aligned Mongo decommission timeline, fixed Section 5 numbering/TOC/header date/Glossary RBAC roles |
 | **v3.7** | 21 Dec 2026 | Engineering | Pending CTO | Added **Appendix B** with end-to-end flows **`F-01`–`F-38`** (Core Platform, HRM, Operations), Mermaid sequence diagrams for **`F-05`**, **`F-10`**, **`F-27`**, and **`F-30`**, and canonical API Error-Code Table; aligned F-30 payout mode with `v3.6` (`PER_VISIT`/`FIXED`) |
+| **v3.8** | 21 Dec 2026 | Engineering | Pending CTO | Removed **HR & Credentials (`/hr`) / HRM module** from architecture document, ER diagram, RBAC matrix (reverted to 4 core roles), roadmap, `R-13`/`R-14`, `ADR-007`, Appendix A, and HRM flows (`F-24`–`F-33`); renumbered operational flows to **`F-24`–`F-28`** in Appendix A; removed corresponding frontend/backend/Prisma HRM code |
 
 ---
 
@@ -65,7 +65,6 @@ All tables and controls across this document use **strictly four canonical statu
    - [3.2 Database Schema Design & Consolidation Decision](#32-database-schema-design--consolidation-decision)
    - [3.3 Inclusive Demographics, Consent Log & Prescription Validity](#33-inclusive-demographics-consent-log--prescription-validity)
 4. [Core Functional Modules](#4-core-functional-modules)
-   - [4.1 Tiered HRM Module & Clinic Operational Hooks](#41-tiered-hrm-module--clinic-operational-hooks)
 5. [Secure API Architecture & Versioning](#5-secure-api-architecture--versioning)
 6. [Technical Stack & Environment Inventory](#6-technical-stack--environment-inventory)
    - [6.1 Backend Technology Stack](#61-backend-technology-stack)
@@ -92,8 +91,7 @@ All tables and controls across this document use **strictly four canonical statu
     - [10.7 Operational Runbooks (Downtime, Incident, DSR)](#107-operational-runbooks-downtime-incident-dsr)
 11. [Architecture Decision Records (ADRs)](#11-architecture-decision-records-adrs)
 12. [Glossary](#12-glossary)
-13. [Appendix A: Single-Clinic MVP HRM Specification](#appendix-a-single-clinic-mvp-hrm-specification)
-14. [Appendix B: End-to-End Feature Flows (F-01–F-38), Sequence Diagrams & Error Codes](#appendix-b-end-to-end-feature-flows-f-01f-38-sequence-diagrams--error-codes)
+13. [Appendix A: End-to-End Feature Flows (F-01–F-28), Sequence Diagrams & Error Codes](#appendix-a-end-to-end-feature-flows-f-01f-28-sequence-diagrams--error-codes)
 
 ---
 
@@ -247,19 +245,6 @@ erDiagram
     DOCTOR ||--o{ CLINICAL_TEMPLATE : uses
     CLINICAL_MASTER ||--o{ MRD : supplies_rx_terms
     REFERRING_DOCTOR ||--o{ MRD : receives_referral
-
-    EMPLOYEE ||--o{ CREDENTIAL : holds
-    EMPLOYEE ||--o{ LEAVE_BALANCE : tracks
-    EMPLOYEE ||--o{ LEAVE_REQUEST : submits
-    LEAVE_TYPE ||--o{ LEAVE_BALANCE : defines
-    LEAVE_TYPE ||--o{ LEAVE_REQUEST : classifies
-    EMPLOYEE ||--o{ ATTENDANCE_RECORD : logs
-    EMPLOYEE ||--o{ SHIFT_ASSIGNMENT : assigned
-    SHIFT ||--o{ SHIFT_ASSIGNMENT : defines
-    DOCTOR ||--o{ PAYOUT_RULE : configures
-    DOCTOR ||--o{ PAYOUT_STATEMENT : receives
-    EMPLOYEE ||--o{ EMPLOYEE_DOCUMENT : stores
-    DOCTOR ||--o| EMPLOYEE : links_to
 ```
 
 1. **Admin (1) → (N) AuditLog:** Tracks operator identity, action, entity, IP hash, and sequential SHA-256 hash chain.
@@ -269,13 +254,12 @@ erDiagram
 5. **Appointment (1) ↔ (0..1) MRD → (N) AttachmentMetadata (`Postgres day one`):** Stores S3/R2 object keys, MIME type, size, and SHA-256 checksum—zero Base64 blobs in DB.
 6. **Patient (1) → (N) ConsentLog (`Postgres day one`):** Captures DPDP notice version, purpose (`care_delivery`, `whatsapp_reminders`, `ai_drafting`), minor guardian verification fields, timestamp, and grant/withdraw state.
 7. **Doctor/Patient → AI_AUDIT_LOG (`Postgres day one`):** Records `clinician_id`, `patient_ref_id`, `model_id`, `model_version`, de-identified prompt/output digest, tool calls executed, token count, latency, and sign-off status.
-8. **HRM Domain Entities (`Postgres day one` — `Planned`, single-clinic only):** `EMPLOYEE`, `CREDENTIAL`, `LEAVE_TYPE`, `LEAVE_BALANCE`, `LEAVE_REQUEST`, `HOLIDAY`, `ATTENDANCE_RECORD`, `SHIFT`, `SHIFT_ASSIGNMENT`, `PAYOUT_RULE`, `PAYOUT_STATEMENT`, and `EMPLOYEE_DOCUMENT` extend existing `Admin`/`Doctor` identities without adding any MongoDB collections (`ADR-001`). **Multi-clinic HR settings are explicitly out of scope.**
 
 ### 3.2 Database Schema Design & Consolidation Decision
 
 **Binding Decision (`ADR-001`):**
 - **PostgreSQL (Prisma 6) is the single System of Record.**
-- **All new tables (`consent_logs`, `token_counters`, `ai_audit_logs`, `attachment_metadata`, plus HRM tables `employees`, `credentials`, `leave_requests`, `attendance_records`, `shifts`, `payout_statements`, `employee_documents`) are created in PostgreSQL from day one**—zero new MongoDB collections may be added.
+- **All new tables (`consent_logs`, `token_counters`, `ai_audit_logs`, `attachment_metadata`) are created in PostgreSQL from day one**—zero new MongoDB collections may be added.
 - **No double work:** Rather than building `token_counters` and the inclusive `gender` enum in MongoDB and rewriting them later, the **MongoDB → PostgreSQL transactional cut-over is pulled forward into Phase 2** alongside the repository refactor.
 
 **Updated Cut-Over Schedule:**
@@ -320,40 +304,6 @@ erDiagram
 | **Notifications & Feedback** | `/api/notifications`, `/api/feedback` | `/notifications`, `/feedback`, `/feedback-form` | Unread alerts, escalations, feedback reports | **Implemented** |
 | **Analytics & System** | `/api/analytics`, `/api/reports`, `/api/audit`, `/api/config`, `/api/system` | `/dashboard`, `/analytics`, `/settings` | KPIs, trends, health, config, audit logs | **Partial** (immutable Postgres audit chain) |
 | **Sanjeevani AI Workspace** | Planned `/api/v1/ai/*` → private MedGemma 2 | `/`, `/ai-chat` | `Namaste` hub, quick cards, composer dock, draft sign-off | **Partial** (UI live; **MedGemma 2** service **Planned**) |
-| **HRM & Payroll Integration** | Planned `/api/v1/hr/*` | `/hr` (+ `/doctors` integration) | Employee master, credentials, attendance, leave, shifts, document vault, doctor payouts, payroll export | **Planned** (post Phase 0 & first production go-live) |
-
-### 4.1 Tiered HRM Module & Clinic Operational Hooks — *`Planned`*
-
-> **Scope Discipline:** HRM is a **new internal product area** for our own clinics. Do **not** begin implementation before Phase 0 security blockers (`R-01` RBAC) are closed and **first production go-live** completes.
-
-#### Tier 1 — Build First (Reuses Existing Models)
-1. **Employee Master:** Staff profile, designation, department, joining date, reporting manager, employment type (`FULL_TIME`, `PART_TIME`, `VISITING_CONSULTANT`, `CONTRACT`) — links logically to `Admin` & `Doctor`.
-2. **Credential & Licence Tracking:** NMC / State Medical Council registration number & expiry, nursing council registration, pharmacist & lab technician licences, BLS/ACLS certificates; automated **60 / 30 / 7-day expiry alerts**; **blocks prescription sign-off and AI draft confirmation** if registration lapses (Section 3.3).
-3. **Attendance:** Check-in/out via web, mobile, QR, or PIN (restricted by clinic IP / geofence), late marks, and manager-approved manual edits. *(Avoid biometric fingerprint/face capture unless privacy counsel explicitly approves.)*
-4. **Leave Management:** Leave types (casual, sick, earned, comp-off), balances, approval workflow, holiday calendar. Approved leave **automatically closes OPD slots and triggers WhatsApp rescheduling**.
-5. **Shift & Duty Roster:** Morning/evening/night shifts for nurses, reception, and lab; swap requests, overtime, conflict detection — extends `/doctors` weekly schedule & KPI bar.
-6. **Document Vault:** Offer letters, ID proofs, qualification certificates, and signed policies stored in private object storage (S3/R2) via pre-signed URLs (Section 3.2).
-
-#### Tier 2 — Payroll, Doctor Payouts & Compliance
-1. **Doctor Payouts (Clinic Differentiator):** Calculates visiting consultant fees (per-consultation or revenue-share) directly from completed appointments (`token_status = 'COMPLETED'`), generating monthly statements and TDS tracking.
-2. **Payroll Integration / Export (Preferred First Release):** Export a monthly validated attendance/leave/payout input file (CSV or API) to **Zoho Payroll / greytHR / Razorpay Payroll / Keka** instead of maintaining an in-house statutory engine (`ADR-007`).
-3. **Statutory Settings (⚠️ CA Review Required):** PF, ESI, Professional Tax (state slabs, e.g., Maharashtra), TDS, gratuity, and bonus depend on headcount and wages—confirm rules with the CA firm before configuring.
-4. **Reimbursements, Advances & Full-and-Final:** Claim submission, approval, deduction schedules, notice period, dues, and exit clearance checklist.
-
-#### Tier 3 — Hiring, Growth & Governance
-- **Recruitment & Onboarding:** Openings, lightweight ATS, interview feedback, templated offer letters, onboarding checklist.
-- **Training & CME Tracking:** Doctor CME credits plus mandatory infection control, fire safety, biomedical waste, and data privacy completions.
-- **Performance:** Goals, periodic reviews, and clinic KPIs (patients seen, average consult time, feedback rating) visible **only to the individual and their manager** (never as a public leaderboard).
-- **Disciplinary & Grievance Register:** Internal complaints, including the **Internal Committee (POSH)** process where legally applicable ⚠️.
-- **Employee Self-Service, Assets & Policies:** Payslips, leave balances, roster, document downloads, policy acknowledgments with read receipts, asset tracking, and automated exit access revocation.
-
-#### 6 Clinic-Native Operational Hooks
-1. **Leave → Patients:** Approved leave blocks OPD slots, notifies/reschedules affected patients via WhatsApp queue, and updates `/clinic-display`.
-2. **Roster → Queue:** Active on-duty staff drive which counters and rooms appear in the token system.
-3. **Credentials → Clinical Actions:** Expired registration blocks prescription sign-off and AI draft confirmation in the API.
-4. **Productivity → Payroll:** Completed appointment/consultation counts feed doctor payout statements automatically.
-5. **Joiner / Leaver → Access:** Creating or exiting an employee provisions or disables login and revokes refresh tokens immediately (via `token_version++`).
-6. **Staffing Forecast:** Appointment volume trends suggest recommended daily reception and nursing headcount.
 
 ---
 
@@ -366,9 +316,8 @@ erDiagram
    - *Required Fix:* Host both on **one registrable domain** (`app.clinic.com` and `api.clinic.com` with `COOKIE_DOMAIN=.clinic.com`, `SameSite=Lax`, `HttpOnly`, `Secure`) **OR** proxy `/api/*` through **Vercel rewrites** so requests stay strictly same-origin. **Then** layer a **CSRF double-submit token** (`X-CSRF-Token` header verified server-side) and strict `Origin` header validation on every state-changing request (`POST`/`PATCH`/`PUT`/`DELETE`).
 4. **Rate Limiting & Bot Mitigation (`Partial` — `P0` Phase 0):** Mount `express-mongo-sanitize` and global `express-rate-limit` (`120 req/min/IP` authenticated, `30 req/min/IP` public); strict limiters (`5–10 req/15 min/IP`) on login, OTP, reset, and public forms; server-side **Cloudflare Turnstile** on `/register-form` and `/feedback-form`.
 5. **Webhook Verification & Idempotency (`Planned` — `P0` Phase 0):** Verify HMAC-SHA256 signature + timestamp skew (`≤5 min`) on all inbound WATI webhooks; enforce unique `Idempotency-Key` / provider `message_id` to stop replay duplicates.
-6. **HR & Payroll Security Zone (`/api/v1/hr/*` — `Planned`):** Strict rate limiting (`30 req/min/user`), isolated RBAC (`hr_manager`, `payroll_admin`, and self-service `employee` only — `admin` does **not** automatically access salary), mandatory step-up MFA on payroll exports/bank-detail edits, and immutable audit logging on **every salary view, salary edit, and attendance correction** (including approver ID).
-7. **Headers, Docs & Payload Bounds (`Partial`):** Enable strict production CSP in `helmet`; gate or disable `/api-docs` Swagger UI in production; lower `express.json` limit from `10mb` → `1mb` after S3 upload migration.
-8. **Standard Error Response:** `{ "success": false, "error_code": "...", "request_id": "uuid-v4", "message": "Non-sensitive recovery message" }`.
+6. **Headers, Docs & Payload Bounds (`Partial`):** Enable strict production CSP in `helmet`; gate or disable `/api-docs` Swagger UI in production; lower `express.json` limit from `10mb` → `1mb` after S3 upload migration.
+7. **Standard Error Response:** `{ "success": false, "error_code": "...", "request_id": "uuid-v4", "message": "Non-sensitive recovery message" }`.
 
 ---
 
@@ -523,8 +472,6 @@ Extract `initCronJobs()` and the 30s queue poller out of `app.js` into a standal
 | **R-10** | MedGemma 2 prompt injection via patient text | 3 | 5 | **15** | Open | AI Lead `[assign]` | Delimiter isolation, strict JSON schemas, read-only `doctorScope` tools | Pre-AI Launch |
 | **R-11** | Model licence breach or CDSCO SaMD misclassification | 3 | 5 | **15** | Open | Legal / CTO `[assign]` | Archive licence review; obtain CDSCO counsel opinion on CDS vs. SaMD | Pre-AI Launch |
 | **R-12** | GPU cost overrun or outage on MedGemma 2 | 4 | 3 | **12** | Open | Ops / CTO `[assign]` | Tiered sizing (quantized alternative), `AI_ENABLED` kill switch, manual fallback | Phase 2 |
-| **R-13** | Payroll, statutory (PF/ESI/PT/TDS) or contractor classification miscalculation ⚠️ | 3 | 4 | **12** | Open | Finance / CA `[assign]` | Integrate external payroll tool (`ADR-007`); CA firm reviews slabs & visiting-consultant TDS | Phase 2–3 |
-| **R-14** | Employee PII exposure in HR tables | 2 | 3 | **6** | Open | HR / Security `[assign]` | Drop PAN/bank/Aadhaar in v1 (`ADR-007`); QR/PIN instead of biometrics; strict HR/payroll RBAC + maker-checker | Phase 1–2 |
 
 ### 9.1 Data Security & Audit Immutability
 
@@ -561,22 +508,19 @@ Extract `initCronJobs()` and the 30s queue poller out of `app.js` into a standal
    - **IAM & SSH:** Least-privilege AWS IAM / IRSA; **Ed25519** SSH keys only with passwords disabled (prefer SSM Session Manager, no public port 22).
 
 2. **RBAC Role × Module Permission Matrix (source of truth for CI route-security test):**
-   - **Additive Roles:** Roles are **additive** (e.g., a doctor holds both `doctor` and `employee` roles). In a small clinic team, **maker-checker** applies to payouts: the person who prepares `DRAFT` statements cannot also approve/lock them (partner/owner approves).
 
-| Module / Action | `superadmin` | `admin` | `doctor` | `staff` | `hr_manager` | `payroll_admin` | `employee` |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Admins & Role Management** | Full | Read | None | None | None | None | None |
-| **System Config & Audit Logs** | Full | Read | None | None | HR audit read | Payroll audit read | None |
-| **Doctors & Roster** | Full | Create / Update / Schedule | Read all; update own status/delay | Read all; view schedule | Read / Roster | Read | Own roster |
-| **Patients (Directory / Intake)** | Full | Full | Read/Update assigned (`doctorScope`) | Create / Read / Update basic | None | None | None |
-| **Appointments & Token Queue** | Full | Full | Read/Complete own queue | Full (book, check-in, reschedule) | None | None | None |
-| **MRD & E-Prescription** | Read (audited) | None (break-glass only) | Full on assigned + Rx sign-off *(blocked if reg expired)* | None | None | None | None |
-| **AI Workspace (MedGemma 2)** | Audit only | None | Draft + sign-off on assigned *(blocked if reg expired)* | None | None | None | None |
-| **Clinical Templates** | Full | Full | Read / Manage own | Read | None | None | None |
-| **Bot, Reminders & Feedback** | Full | Full | Read own notifications | Manage reminders / feedback | None | None | None |
-| **Analytics & Exports** | Full | Full | Own metrics only | Queue summary only | HR KPIs only | Payroll summary | None |
-| **HRM: Employees, Leave, Shifts, Docs** | Read (audited) | None | Own self-service | Own self-service | Full | Read (active list) | Own self-service |
-| **HRM: Salary, Doctor Payouts & Payroll** | Audit logs only | **None** | Own payout statements | None | None | **Full (MFA + audited)** | Own payslips only |
+| Module / Action | `superadmin` | `admin` | `doctor` | `staff` |
+| --- | :---: | :---: | :---: | :---: |
+| **Admins & Role Management** | Full | Read | None | None |
+| **System Config & Audit Logs** | Full | Read | None | None |
+| **Doctors & Roster** | Full | Create / Update / Schedule | Read all; update own status/delay | Read all; view schedule |
+| **Patients (Directory / Intake)** | Full | Full | Read/Update assigned (`doctorScope`) | Create / Read / Update basic |
+| **Appointments & Token Queue** | Full | Full | Read/Complete own queue | Full (book, check-in, reschedule) |
+| **MRD & E-Prescription** | Read (audited) | None (break-glass only) | Full on assigned + Rx sign-off | None |
+| **AI Workspace (MedGemma 2)** | Audit only | None | Draft + sign-off on assigned | None |
+| **Clinical Templates** | Full | Full | Read / Manage own | Read |
+| **Bot, Reminders & Feedback** | Full | Full | Read own notifications | Manage reminders / feedback |
+| **Analytics & Exports** | Full | Full | Own metrics only | Queue summary only |
 
 ### 9.4 Compliance (India-First: Regulatory Matrix, CDSCO & Certifications)
 
@@ -611,12 +555,6 @@ On **21 July 2026**, CDSCO issued its final **Guidance on Medical Device Softwar
 3. **Children's Data (Under-18 Verifiable Parental Consent):** Intakes with `age < 18` **must** capture verifiable parental/guardian consent (`guardian_name`, `guardian_relation`, OTP/attestation) in `consent_logs` (PostgreSQL day one). Confirm applicable healthcare exemptions with counsel ⚠️.
 4. **AI Consent Purpose:** AI drafting requires its own explicit **`ai_drafting`** purpose inside `consent_logs`.
 5. **Medical & Financial Record Retention *(pending legal review)*:** Adult outpatient records **3-year** statutory baseline / **7 years** proposed internal standard; minor records until **age 21** or **7 years** post-last visit (whichever is later); financial & audit logs **7 years**. Upon valid erasure request, suppress marketing/WhatsApp consent and anonymize non-essential identifiers while preserving charts under statutory retention / Legal Hold.
-6. **Employee Personal Data Under DPDP (`Planned` — Phase 1–2):**
-   - **Legal Basis (⚠️ Confirm with Counsel / CA):** Employment and payroll processing may rely on DPDP's **legitimate use for employment** rather than consent—**do not build consent toggles for payroll**. Privacy notices, security safeguards, and breach duties still apply in full.
-   - **Data Minimization (`ADR-007`):** Because payroll runs externally, **do not store PAN, bank account numbers, or Aadhaar** in Sanjeevani v1. Revisit encryption & restricted storage only if an in-house payout/banking integration explicitly requires them.
-   - **Biometrics Restricted:** Prefer **QR, PIN, clinic-IP, or mobile check-in**; do **not** deploy fingerprint/face biometrics without written privacy counsel approval.
-   - **Contractor Classification (⚠️ CA Review):** Visiting consultants are often independent contractors with distinct TDS/payout rules—confirm classification with the CA firm prior to payouts.
-   - **Salary Access & Audit:** Restrict payout data strictly to `payroll_admin` (plus doctor self-view); log every payout view/edit and every attendance correction with approver ID.
 
 #### D. Certifications & Approvals Matrix
 
@@ -649,13 +587,13 @@ On **21 July 2026**, CDSCO issued its final **Guidance on Medical Device Softwar
 
 *(Indicative monthly infra/SaaS estimates in USD. Actual pricing depends on region, traffic, and GPU commitment.)*
 
-| Phase | Scope (Core + HRM) | Exit Criteria | Owner | Effort | Est. Cost / Mo |
+| Phase | Scope | Exit Criteria | Owner | Effort | Est. Cost / Mo |
 | --- | --- | --- | --- | --- | --- |
-| **Phase 0: Security Blockers** | Fix R-01–R-06 (RBAC + matrix test, `15–30m` JWT + same-site domain/CSRF, AES-256-GCM fail-fast, HMAC phone pepper, rate limits + Turnstile, webhook HMAC + idempotency), `gitleaks`, Dependabot, Node 22 `engines`, remove `chmod` postinstall *(HRM deferred until after Phase 0 & first production go-live)* | Zero P0 blockers; `≥90%` auth/crypto/token test coverage | Backend Lead `[assign]` | 2–3 wks | **`$0` incremental** |
-| **Phase 1: Production MVP** | Managed PaaS API + Postgres (`consent_logs`, `token_counters`, `ai_audit_logs`, `attachment_metadata` day one), Vercel `/api` rewrite, private S3/R2, `worker.js` + lease lock, DPDP minor consent + `STOP` + Grievance Officer (`≤90d` SLA), Sentry + uptime + Trivy + Rx validity + **180d India logs + NTP** + **verified backup restore**. **HRM (post go-live):** Employee master, credentials (`expires_on` derived status, flagged Rx block) | **Independent VAPT passed**; sub-processor DPAs signed; ISO 27001 kicked off; restore drill documented; 50x token & 5 Playwright E2E tests green | Full-Stack + Ops `[assign]` | 3–4 wks *(+2 wks HRM S1)* | **`$80 – $190 / mo`** *(excl. one-time VAPT)* |
-| **Phase 2: Postgres Cut-Over & MedGemma 2** | Repository/DI refactor, **Mongo → Postgres cut-over (Q2 2027, zero dual writes; read-only archive + decommission Q3 2027)**, `male/female/other/unknown` enum, Redis + BullMQ/DLQ, `/api/v1`, Snyk + ZAP, **self-hosted MedGemma 2** (documentation-only launch pending CDSCO opinion). **HRM (after cut-over):** Leave-to-OPD outbox, session-based QR/PIN attendance, roster, auditable doctor payouts (`PER_VISIT`/`FIXED`) & payroll CSV | Zero dual-store writes; written CDSCO opinion on file; AI eval & kill-switch passed; `p95 < 250ms` CRUD | Backend + AI Lead `[assign]` | 6–8 wks | **`$250 – $500` core + GPU: `$350 – $1,400+/mo`*** |
-| **Phase 3: Multi-Clinic Scale & ABDM (Optional SaaS Track)** | Optional multi-tenant Postgres RLS `tenant_id`, read replica, **ABDM NHA Sandbox (M1/M2/M3)** FHIR exchange, DPDP audit ahead of **13 May 2027**. **HRM:** Document vault & self-service | **ABDM sandbox milestones passed**; MongoDB decommissioned (Q3 2027) | Tech Lead `[assign]` | 6–8 wks | **`$800 – $2,200 / mo`** *(incl. GPU)* |
-| **Phase 4: Enterprise & SOC 2** | EKS (Kubernetes), Terraform, AWS KMS + Vault, SonarQube, Prometheus/Grafana/OTel/PagerDuty, **SOC 2 Type II**. **HRM:** Recruitment, performance, CME/training, POSH register, full payroll engine *(only if customer demand justifies it)* | Multi-AZ HA; SOC 2 Type II report issued | Platform / Security `[assign]` | 10–14 wks | **`$2,200 – $5,500+ / mo`** *(excl. audit fee)* |
+| **Phase 0: Security Blockers** | Fix R-01–R-06 (RBAC + matrix test, `15–30m` JWT + same-site domain/CSRF, AES-256-GCM fail-fast, HMAC phone pepper, rate limits + Turnstile, webhook HMAC + idempotency), `gitleaks`, Dependabot, Node 22 `engines`, remove `chmod` postinstall | Zero P0 blockers; `≥90%` auth/crypto/token test coverage | Backend Lead `[assign]` | 2–3 wks | **`$0` incremental** |
+| **Phase 1: Production MVP** | Managed PaaS API + Postgres (`consent_logs`, `token_counters`, `ai_audit_logs`, `attachment_metadata` day one), Vercel `/api` rewrite, private S3/R2, `worker.js` + lease lock, DPDP minor consent + `STOP` + Grievance Officer (`≤90d` SLA), Sentry + uptime + Trivy + Rx validity + **180d India logs + NTP** + **verified backup restore** | **Independent VAPT passed**; sub-processor DPAs signed; ISO 27001 kicked off; restore drill documented; 50x token & 5 Playwright E2E tests green | Full-Stack + Ops `[assign]` | 3–4 wks | **`$80 – $190 / mo`** *(excl. one-time VAPT)* |
+| **Phase 2: Postgres Cut-Over & MedGemma 2** | Repository/DI refactor, **Mongo → Postgres cut-over (Q2 2027, zero dual writes; read-only archive + decommission Q3 2027)**, `male/female/other/unknown` enum, Redis + BullMQ/DLQ, `/api/v1`, Snyk + ZAP, **self-hosted MedGemma 2** (documentation-only launch pending CDSCO opinion) | Zero dual-store writes; written CDSCO opinion on file; AI eval & kill-switch passed; `p95 < 250ms` CRUD | Backend + AI Lead `[assign]` | 6–8 wks | **`$250 – $500` core + GPU: `$350 – $1,400+/mo`*** |
+| **Phase 3: Multi-Clinic Scale & ABDM (Optional SaaS Track)** | Optional multi-tenant Postgres RLS `tenant_id`, read replica, **ABDM NHA Sandbox (M1/M2/M3)** FHIR exchange, DPDP audit ahead of **13 May 2027** | **ABDM sandbox milestones passed**; MongoDB decommissioned (Q3 2027) | Tech Lead `[assign]` | 6–8 wks | **`$800 – $2,200 / mo`** *(incl. GPU)* |
+| **Phase 4: Enterprise & SOC 2** | EKS (Kubernetes), Terraform, AWS KMS + Vault, SonarQube, Prometheus/Grafana/OTel/PagerDuty, **SOC 2 Type II** | Multi-AZ HA; SOC 2 Type II report issued | Platform / Security `[assign]` | 10–14 wks | **`$2,200 – $5,500+ / mo`** *(excl. audit fee)* |
 
 *\*GPU note: A full **26B MoE MedGemma 2** deployment typically requires a 48–80 GB GPU (e.g., L40S/A100, `~$700–$1,400+/mo` on-demand, lower with reserved/spot). For cost-sensitive single-clinic pilots, use a **quantized smaller MedGemma variant** on an L4/T4 (`~$200–$450/mo`) or an **on-prem clinic GPU workstation**.*
 
@@ -730,7 +668,6 @@ flowchart LR
 | **ADR-004** | **Custom Token-Driven CSS** | `src/tokens.css` + `src/sanjeevani-theme.css` enforce WCAG 2.2 AA contrast, fast bundles, and exact Sanjeevani identity. | Incrementally remove legacy `!important` overrides in `compact-theme.css` / `index.css`. |
 | **ADR-005** | **Decoupled Native Worker (Code-Only Automation, No n8n)** | In-process cron causes duplicate 8 AM sends at >1 pod; external/self-hosted `n8n` adds unnecessary PHI surface, patching overhead, and untestable JSON workflows when `messageQueueService.js` + `watiService.js` already exist in Node.js. | Removed hardcoded `n8n` webhook POST from `cronJobs.js`; run `src/worker.js` in Phase 1 and upgrade to BullMQ/Redis in Phase 2. |
 | **ADR-006** | **Self-Hosted MedGemma 2 vs. External LLM API** | External LLM APIs introduce recurring per-token PHI exposure, DPA negotiations, and vendor lock-in. Self-hosted **MedGemma 2** inside our private VPC keeps clinical data sovereign, enables digest pinning/auditability, and pairs naturally with a read-only `doctorScope` tool layer. | Higher fixed GPU cost (`$350–$1,400+/mo`) and MLOps burden; mitigate via quantized smaller tier for pilots, `AI_ENABLED` kill switch, and mandatory CDSCO/licence review. |
-| **ADR-007** | **Integrate External Payroll vs. Build In-House Payroll Engine** | Indian statutory payroll rules (PF, ESI, state-specific Professional Tax slabs, TDS, gratuity, bonus) change frequently; owning them increases compliance and CA audit risk far faster than product differentiation. Meanwhile, **doctor payouts** tied to completed OPD appointments are clinic-specific and high-value. | Build **attendance, leave, and doctor payout statements** natively; export validated monthly payroll inputs (CSV/API) to **Zoho Payroll / greytHR / Razorpay Payroll / Keka**. Revisit an in-house engine only in Phase 4 if customer demand justifies dedicated statutory maintenance. |
 
 ---
 
@@ -753,7 +690,7 @@ flowchart LR
 | **MRD** | Medical Record Department — longitudinal patient clinical records, vitals, diagnoses, and prescriptions. |
 | **OPD** | Outpatient Department — walk-in and scheduled clinic visits without inpatient admission. |
 | **PHI / PII** | Protected Health Information / Personally Identifiable Information (name, mobile, DOB, diagnoses, prescriptions). |
-| **RBAC** | Role-Based Access Control — enforcing API/UI permissions across **7 additive roles** (`superadmin`, `admin`, `doctor`, `staff`, `hr_manager`, `payroll_admin`, `employee`). |
+| **RBAC** | Role-Based Access Control — enforcing API/UI permissions across **4 core roles** (`superadmin`, `admin`, `doctor`, `staff`). |
 | **RLS** | Row-Level Security — PostgreSQL database policy enforcing tenant isolation per row. |
 | **RPO / RTO** | Recovery Point Objective (max data loss) / Recovery Time Objective (max downtime). |
 | **SaMD** | Software as a Medical Device — software intended for medical diagnosis/treatment requiring regulatory clearance. |
@@ -765,312 +702,7 @@ flowchart LR
 
 ---
 
-## Appendix A: Single-Clinic MVP HRM Specification
-
-> **Deployment Scope:** **Internal product for our own clinics** (one deployment per clinic; confirm whether multiple own-clinic locations share one PostgreSQL instance with `clinic_id` or run separate DBs). **Multi-clinic SaaS HR settings**, ATS/recruitment, performance reviews, training/CME, self-service payslips, asset tracking, and an in-house PF/ESI/PT/TDS payroll engine are explicitly **out of scope** for v1 (`ADR-007`).  
-> **Prerequisite Gate:** Begin Sprint 1 **only after Phase 0 security blockers (`R-01` RBAC)** and **first production go-live**. Schedule **Sprint 2+ (leave-to-OPD & payouts) after the Phase 2 PostgreSQL cut-over** (or execute cross-DB steps exclusively through `hr_outbox_events` — never as a single DB transaction).  
-> **Timezone Standard:** All attendance dates, leave days, shift windows, and payout periods use **`@db.Date` in `Asia/Kolkata`**.
-
-### A.1 Build-Ready PostgreSQL / Prisma Schema (Day One)
-
-> **Cross-DB Note:** While `Admin` and `Doctor` reside in MongoDB (prior to Phase 2 cut-over), `admin_id` and `doctor_id` are **logical string references (no DB foreign key yet)** verified by a nightly reconciliation check. Foreign keys are added automatically once Phase 2 completes.
-
-```prisma
-enum EmploymentType { FULL_TIME PART_TIME VISITING_CONSULTANT CONTRACT }
-enum LeaveStatus { PENDING APPROVED REJECTED CANCELLED }
-enum AttendanceSource { WEB QR PIN MANUAL }
-enum PayoutMode { PER_VISIT FIXED } // PERCENTAGE deferred until billing/fee ledger exists
-enum PayoutStatus { DRAFT APPROVED LOCKED PAID }
-enum OutboxStatus { PENDING PROCESSING COMPLETED FAILED }
-
-model Employee {
-  id                  String             @id @default(cuid())
-  clinic_id           String?            // Optional if multiple own clinics share one Postgres DB
-  admin_id            String?            @unique // Logical ref to Admin (FK added post Phase 2)
-  doctor_id           String?            @unique // Logical ref to Doctor (FK added post Phase 2)
-  full_name           String
-  designation         String
-  department          String             // OPD, Nursing, Front Desk, Lab, Pharmacy
-  employment_type     EmploymentType
-  joined_on           DateTime           @db.Date
-  exited_on           DateTime?          @db.Date
-  reports_to          String?
-  phone_encrypted     String             // AES-256-GCM (v1:iv:tag:ct)
-  phone_hmac          String             @unique // HMAC-SHA256 + external pepper
-  // PAN, bank account & Aadhaar intentionally NOT stored in v1 (external payroll per ADR-007)
-  is_active           Boolean            @default(true)
-  created_by          String
-  updated_by          String?
-  created_at          DateTime           @default(now())
-  updated_at          DateTime           @updatedAt
-
-  credentials         Credential[]
-  leave_balances      LeaveBalance[]
-  leave_requests      LeaveRequest[]
-  attendance          AttendanceRecord[]
-  shift_assignments   ShiftAssignment[]
-  documents           EmployeeDocument[]
-
-  @@map("employees")
-}
-
-model Credential {
-  id               String    @id @default(cuid())
-  employee_id      String
-  type             String    // NMC, STATE_MEDICAL_COUNCIL, NURSING_COUNCIL, PHARMACIST, BLS
-  number_encrypted String    // AES-256-GCM
-  issued_on        DateTime? @db.Date
-  expires_on       DateTime? @db.Date
-  file_key         String?   // Private S3/R2 object key
-  // Status (ACTIVE / EXPIRING_SOON / EXPIRED) is DERIVED dynamically from expires_on — never stored
-  created_by       String
-  updated_by       String?
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
-
-  employee         Employee  @relation(fields: [employee_id], references: [id])
-
-  @@index([employee_id, type])
-  @@index([expires_on])
-  @@map("credentials")
-}
-
-model LeaveType {
-  id            String         @id @default(cuid())
-  code          String         @unique // CASUAL, SICK, EARNED, COMP_OFF
-  name          String
-  yearly_quota  Decimal        @db.Decimal(5, 2)
-  carry_forward Decimal        @default(0) @db.Decimal(5, 2)
-
-  balances      LeaveBalance[]
-  requests      LeaveRequest[]
-
-  @@map("leave_types")
-}
-
-model LeaveBalance {
-  id            String    @id @default(cuid())
-  employee_id   String
-  leave_type_id String
-  year          Int
-  allocated     Decimal   @db.Decimal(5, 2)
-  used          Decimal   @default(0) @db.Decimal(5, 2) // Checked >=0 & <=allocated under SELECT FOR UPDATE
-
-  employee      Employee  @relation(fields: [employee_id], references: [id])
-  leave_type    LeaveType @relation(fields: [leave_type_id], references: [id])
-
-  @@unique([employee_id, leave_type_id, year])
-  @@map("leave_balances")
-}
-
-model LeaveRequest {
-  id            String      @id @default(cuid())
-  employee_id   String
-  leave_type_id String
-  from          DateTime    @db.Date
-  to            DateTime    @db.Date
-  day_count     Decimal     @db.Decimal(5, 2) // Excludes Holiday rows (supports 0.5 half_day)
-  half_day      Boolean     @default(false)
-  status        LeaveStatus @default(PENDING)
-  approved_by   String?
-  cancelled_by  String?
-  reason        String?
-  created_by    String
-  created_at    DateTime    @default(now())
-  updated_at    DateTime    @updatedAt
-
-  employee      Employee    @relation(fields: [employee_id], references: [id])
-  leave_type    LeaveType   @relation(fields: [leave_type_id], references: [id])
-
-  @@index([employee_id, from, to])
-  @@map("leave_requests")
-}
-
-model Holiday {
-  id   String   @id @default(cuid())
-  date DateTime @unique @db.Date
-  name String
-
-  @@map("holidays")
-}
-
-model AttendanceRecord {
-  id                  String           @id @default(cuid())
-  employee_id         String
-  shift_assignment_id String?          // Enables split shifts (AM+PM) & midnight-crossing night shifts
-  work_date           DateTime         @db.Date // Logical shift start date in Asia/Kolkata
-  session_seq         Int              @default(1)
-  check_in            DateTime?
-  check_out           DateTime?
-  source              AttendanceSource
-  edited_by           String?          // Required on manual corrections (audited)
-  edit_reason         String?
-  created_by          String
-  created_at          DateTime         @default(now())
-  updated_at          DateTime         @updatedAt
-
-  employee            Employee         @relation(fields: [employee_id], references: [id])
-
-  @@unique([employee_id, work_date, session_seq])
-  @@map("attendance_records")
-}
-
-model Shift {
-  id          String            @id @default(cuid())
-  name        String            @unique // MORNING, EVENING, NIGHT
-  start_time  String            // HH:mm (Asia/Kolkata)
-  end_time    String            // HH:mm (Asia/Kolkata)
-  assignments ShiftAssignment[]
-
-  @@map("shifts")
-}
-
-model ShiftAssignment {
-  id          String   @id @default(cuid())
-  employee_id String
-  shift_id    String
-  date        DateTime @db.Date
-  room_label  String?  // Drives /queue & /clinic-display counters
-  created_by  String
-
-  employee    Employee @relation(fields: [employee_id], references: [id])
-  shift       Shift    @relation(fields: [shift_id], references: [id])
-
-  @@unique([employee_id, date, shift_id])
-  @@map("shift_assignments")
-}
-
-model PayoutRule {
-  id             String     @id @default(cuid())
-  doctor_id      String     // Logical ref until Phase 2 FK
-  mode           PayoutMode // PER_VISIT | FIXED (PERCENTAGE deferred until billing exists)
-  rate           Decimal    @db.Decimal(12, 2) // INR; never Float
-  effective_from DateTime   @db.Date
-  effective_to   DateTime?  @db.Date // Enforce non-overlapping range via Postgres EXCLUDE constraint
-  created_by     String
-  created_at     DateTime   @default(now())
-
-  @@index([doctor_id, effective_from])
-  @@map("payout_rules")
-}
-
-model PayoutStatement {
-  id             String           @id @default(cuid())
-  doctor_id      String
-  payout_rule_id String
-  rate_applied   Decimal          @db.Decimal(12, 2)
-  period         String           // YYYY-MM (Asia/Kolkata)
-  visit_count    Int              @default(0)
-  gross          Decimal          @default(0) @db.Decimal(12, 2)
-  deductions     Decimal          @default(0) @db.Decimal(12, 2) // Confirm TDS/treatment with CA firm
-  net_payable    Decimal          @default(0) @db.Decimal(12, 2)
-  status         PayoutStatus     @default(DRAFT)
-  prepared_by    String           // Maker
-  approved_by    String?          // Checker (must differ from prepared_by)
-  locked_at      DateTime?        // Immutable snapshot once approved
-  created_at     DateTime         @default(now())
-
-  line_items     PayoutLineItem[]
-
-  @@unique([doctor_id, period])
-  @@map("payout_statements")
-}
-
-model PayoutLineItem {
-  id             String          @id @default(cuid())
-  statement_id   String
-  appointment_id String          // Exact appointment counted (audit trail)
-  counted_reason String          // e.g. COMPLETED_VISIT | EXCLUDED_CANCELLED | EXCLUDED_NO_SHOW | EXCLUDED_FREE_FOLLOWUP
-  amount         Decimal         @db.Decimal(12, 2)
-
-  statement      PayoutStatement @relation(fields: [statement_id], references: [id])
-
-  @@unique([statement_id, appointment_id])
-  @@map("payout_line_items")
-}
-
-model HrOutboxEvent {
-  id              String       @id @default(cuid())
-  event_type      String       // LEAVE_APPROVED | LEAVE_CANCELLED | EMPLOYEE_EXITED
-  idempotency_key String       @unique
-  payload         Json
-  status          OutboxStatus @default(PENDING)
-  attempts        Int          @default(0)
-  last_error      String?
-  locked_until    DateTime?
-  created_at      DateTime     @default(now())
-  processed_at    DateTime?
-
-  @@index([status, created_at])
-  @@map("hr_outbox_events")
-}
-
-model EmployeeDocument {
-  id          String   @id @default(cuid())
-  employee_id String
-  type        String   // APPOINTMENT_LETTER, ID_COPY, QUALIFICATION
-  object_key  String   // Private S3/R2 key (never Base64)
-  sha256      String
-  uploaded_by String
-  created_at  DateTime @default(now())
-
-  employee    Employee @relation(fields: [employee_id], references: [id])
-
-  @@index([employee_id, type])
-  @@map("employee_documents")
-}
-```
-
-### A.2 `/api/v1/hr/*` Endpoint Specification (MVP)
-
-*(Roles are additive — e.g., a doctor also holds `employee`.)*
-
-| Method & Endpoint | Allowed Roles | Purpose |
-| --- | --- | --- |
-| `GET / POST /api/v1/hr/employees` | `hr_manager` (write), `superadmin` (read) | List/create staff records |
-| `PATCH /api/v1/hr/employees/:id` | `hr_manager` | Update profile; exit emits `EMPLOYEE_EXITED` outbox event disabling login & incrementing `token_version` |
-| `GET /api/v1/hr/credentials/expiring?days=60` | `hr_manager`, `superadmin` | Dynamic query against `expires_on` (`60 / 30 / 7`-day alerts) |
-| `POST /api/v1/hr/leave-requests` | `employee` (self), `hr_manager` | Submit leave request (checks overlaps + excludes `holidays`) |
-| `PATCH /api/v1/hr/leave-requests/:id/approve` | `hr_manager` | Locks balance row (`FOR UPDATE`), deducts days, emits `LEAVE_APPROVED` to `hr_outbox_events` |
-| `PATCH /api/v1/hr/leave-requests/:id/cancel` | `hr_manager`, `employee` (self if pending) | Restores balance, emits `LEAVE_CANCELLED` to reopen slots |
-| `PATCH /api/v1/hr/leave-requests/:id/reject` | `hr_manager` | Reject leave request with reason |
-| `GET /api/v1/hr/leave-balances/:employeeId` | `hr_manager`, `employee` (self) | View remaining leave quota |
-| `POST /api/v1/hr/attendance/check-in` | `employee` (self) | QR / PIN / app check-in (`session_seq`, no biometrics) |
-| `POST /api/v1/hr/attendance/check-out` | `employee` (self) | Check-out timestamp |
-| `PATCH /api/v1/hr/attendance/:id` | `hr_manager` | Manual correction (`edit_reason` required, audited) |
-| `GET / PUT /api/v1/hr/roster?week=` | `hr_manager` (write), `employee` (own read) | Manage weekly shifts |
-| `POST /api/v1/hr/payouts/run?period=` | `payroll_admin` (maker, MFA + audited) | Generate `DRAFT` statement + `PayoutLineItem` rows (excludes cancelled/no-show/free follow-ups) |
-| `GET /api/v1/hr/payouts/:id` | `payroll_admin`, `doctor` (own) | View statement snapshot & line items |
-| `POST /api/v1/hr/payouts/:id/approve` | `payroll_admin` (checker ≠ `prepared_by`, MFA) | Approve & set `locked_at` snapshot (immutable) |
-| `GET /api/v1/hr/exports/payroll-input?month=` | `payroll_admin` (MFA + audited) | Export monthly CSV for CA/payroll tool |
-
-### A.3 Core Operational Workflows (Outbox-Safe — No Cross-DB Transactions)
-
-1. **Leave Approved / Cancelled → Outbox Sequence:**
-   - **Step 1 (Postgres tx):** `SELECT ... FOR UPDATE` on `leave_balances`, reject negative balance, reject overlapping `APPROVED` leaves, compute `day_count` excluding `holidays`, set `status = 'APPROVED'`, insert idempotent **`LEAVE_APPROVED`** row in `hr_outbox_events`.
-   - **Step 2 (Worker, retryable & idempotent):** Worker claims outbox row, closes `DoctorAvailability` slots (in Postgres post Phase 2, or Mongo prior to cut-over), flags affected `BOOKED`/`CONFIRMED` appointments, updates `/clinic-display`, and enqueues WhatsApp reschedule messages **only for patients with active `whatsapp_reminders` consent**. Cancellation reverses via `LEAVE_CANCELLED`.
-2. **Credential Expired → Safe Rollout Guard:**
-   - **Rollout order:** Backfill every existing doctor's `Employee` + `NMC`/`STATE_MEDICAL_COUNCIL` credential row first; ship behind `CREDENTIAL_ENFORCE_ENABLED=false` in warning mode, then flip to `true`.
-   - **Runtime check:** Evaluate `expires_on > CURRENT_DATE` (in `Asia/Kolkata`) directly — **never trust a stored status column**. Failure mode is **fail closed** (`403 CREDENTIAL_EXPIRED`), with an **audited emergency admin override** for active patient care.
-   - Invoked by both `POST /api/v1/mrd/finalize` and `POST /api/v1/ai/drafts/:id/confirm`.
-3. **Employee Exits → Immediate Access Revocation:**
-   - Setting `exited_on` emits `EMPLOYEE_EXITED`, disables login, revokes refresh tokens, and increments `token_version`.
-4. **Auditable Doctor Payouts (Post Phase 2 Cut-Over):**
-   - Aggregates `COMPLETED` visits only (explicitly excluding `CANCELLED`, `NO_SHOW`, and free follow-ups) against non-overlapping `payout_rules` (`PER_VISIT` or `FIXED` in `Decimal(12,2)`). Writes immutable `PayoutLineItem` rows; maker-checker approval sets `locked_at`.
-
-### A.4 Single-Clinic Build Order (Post Phase 0 + First Production Go-Live)
-
-| Sprint | Deliverable |
-| --- | --- |
-| **Sprint 1** | Employee master (no PAN/bank/Aadhaar), credentials (`expires_on` derived alerts), backfill + flagged `assertValidDoctorCredential()` |
-| **Sprint 2** | *(Post Phase 2 cut-over)* Leave types/balances/holidays + `hr_outbox_events` → OPD slot blocking & consent-checked WhatsApp reschedule |
-| **Sprint 3** | Session-based QR/PIN attendance (`Asia/Kolkata`, `@db.Date`) + audited corrections + weekly shift roster |
-| **Sprint 4** | Auditable `Decimal(12,2)` doctor payouts (`PER_VISIT`/`FIXED`, maker-checker, line items) + payroll-input CSV export |
-| **Later** | Document vault (S3/R2 pre-signed URLs) and employee self-service portal |
-
----
-
-## Appendix B: End-to-End Feature Flows (F-01–F-38), Sequence Diagrams & Error Codes
+## Appendix A: End-to-End Feature Flows (F-01–F-28), Sequence Diagrams & Error Codes
 
 > **Conventions:** `→` marks a system step, **bold** marks a rule enforced on the server, and every state-changing step writes an audit event.
 
@@ -1149,13 +781,13 @@ model EmployeeDocument {
 3. Rx builder uses autocomplete from the clinical catalog. A 1-click template can pre-fill.
 4. → Check allergies against the entered drugs and show warnings (clinician decides).
 5. Doctor attaches files (F-15) if needed.
-6. **Finalize:** → `assertValidDoctorCredential()` (F-26). If valid, write the MRD entry, link to the appointment, and mark the appointment `COMPLETED`.
+6. **Finalize:** → Write the MRD entry, link to the appointment, and mark the appointment `COMPLETED`.
 7. Print or share the Rx with clinic name, doctor name and registration number, signature, patient details, drug details (see Section 3.3 checklist).
 8. **Edit after finalization:** create an addendum with a reason. Never overwrite. All versions are kept and audited.
 
 #### F-10 AI Drafting (MedGemma 2, Documentation Assistance)
 **Actor:** doctor · **Trigger:** clicks an AI quick action or types in the composer
-1. → Check `AI_ENABLED`, patient `ai_drafting` consent, and credential validity.
+1. → Check `AI_ENABLED` and patient `ai_drafting` consent.
 2. → Tool layer fetches only de-identified fields the doctor is authorised to see.
 3. → Build the prompt with patient-supplied text wrapped as data. Send to the private inference service.
 4. → Validate the response against the JSON schema. Reject anything outside scope.
@@ -1210,7 +842,7 @@ model EmployeeDocument {
 2. Doctor selects a referral target and the Rx or summary carries it.
 
 #### F-18 Notifications and Escalations
-1. System events (low rating, failed message, expiring credential, delay, bot escalation) create notifications for target roles.
+1. System events (low rating, failed message, delay, bot escalation) create notifications for target roles.
 2. UI polls the unread count every 60 s and the user opens an item to mark it read.
 3. Escalations have an owner and a status (`OPEN` → `ACKNOWLEDGED` → `RESOLVED`) with a note. Unacknowledged ones escalate to admin after a set time.
 
@@ -1229,7 +861,7 @@ model EmployeeDocument {
 2. → Cache invalidated. Changes apply to future events only.
 
 #### F-22 Admin and Role Management
-1. Superadmin creates a user, assigns a role, and optionally links to a doctor or employee.
+1. Superadmin creates a user, assigns a role, and optionally links to a doctor.
 2. → Temporary password or invite link, forced change on first login, MFA enrollment.
 3. Role change or deactivation triggers the session revocation in F-01.
 4. Superadmin cannot remove the last active superadmin.
@@ -1243,106 +875,39 @@ model EmployeeDocument {
 
 ---
 
-### Part B: HRM Flows (Single-Clinic MVP)
+### Part B: Operational Flows
 
-#### F-24 Employee Onboarding
-1. HR creates the employee (name, designation, department, `FULL_TIME` / `PART_TIME` / `VISITING_CONSULTANT` / `CONTRACT`, join date, reporting manager).
-2. → Optionally link logically to an existing admin or doctor account (or create a login with additive role).
-3. Upload credentials (F-25) and documents (F-33).
-4. → Employee becomes active. Roster and leave balances are initialised for the year.
-
-#### F-25 Credential Tracking and Alerts
-1. HR records each credential: type, number (encrypted), issue and expiry date (`@db.Date`), file.
-2. → Daily job lists credentials expiring in 60, 30 and 7 days and notifies HR and the employee.
-3. Status is **computed dynamically from `expires_on`** when read (never stored).
-4. On renewal HR adds the new expiry and file. History is kept.
-
-#### F-26 Credential Check at Sign-Off
-1. Triggered by F-09 finalize and F-10 confirm *(behind `CREDENTIAL_ENFORCE_ENABLED` flag during backfill)*.
-2. → Look up the doctor's required credential (`NMC` / `STATE_MEDICAL_COUNCIL`) and compare `expires_on` with `CURRENT_DATE` (`Asia/Kolkata`).
-3. **Valid:** continue. **Expired or missing:** return `CREDENTIAL_EXPIRED` (`403`), show a renewal banner to the doctor and admin.
-4. Emergency override only by a superadmin with a written reason, time-limited and audited.
-
-#### F-27 Leave Request and Approval
-1. Employee submits type, dates (`@db.Date`), half-day, reason.
-2. → Validate: balance sufficient, no overlap, working days only (excluding `holidays` and weekly offs).
-3. → Notify the approver. Approver approves or rejects with a reason.
-4. **On approval** (Postgres tx): `SELECT ... FOR UPDATE` on `leave_balances`, deduct `day_count`, set `APPROVED`, write an idempotent `LEAVE_APPROVED` row in `hr_outbox_events`.
-5. **Worker handles outbox event** (retryable, idempotent): close the doctor's slots for those dates, flag existing appointments for reschedule, enqueue consent-checked WhatsApp notices, update `/clinic-display`.
-6. **Cancellation of approved leave:** restore the balance, emit `LEAVE_CANCELLED` to reopen slots and cancel pending notices.
-
-#### F-28 Attendance
-1. Employee checks in with QR, PIN or the app from the clinic network.
-2. → Create a session record (`shift_assignment_id`, `work_date`, `session_seq`) with timestamp and source. A second check-in without check-out is rejected.
-3. Check-out closes the record and calculates hours (supports split shifts and midnight-crossing night shifts).
-4. **Correction:** HR enters the corrected time with `edit_reason`. The original is preserved and audited.
-5. Month-end: HR reviews exceptions (missing check-out, late marks) before the payroll export.
-
-#### F-29 Shift Roster
-1. HR builds the weekly roster by role, department, and room.
-2. → Conflict checks: double booking, rest period, approved leave.
-3. Publish → employees see their roster. Swap requests need a second employee's agreement and HR approval.
-4. → The on-duty list feeds counters and rooms in the queue and display.
-
-#### F-30 Doctor Payout
-1. Payroll admin sets a non-overlapping payout rule (`PER_VISIT` or `FIXED` in `Decimal(12,2)` — `PERCENTAGE` deferred until billing exists) with `effective_from` / `effective_to`.
-2. At month end → **Run payout**: count `COMPLETED` appointments only (excluding cancelled, no-show, free follow-ups) using the rule in force, store `PayoutLineItem` rows.
-3. Review the `DRAFT` and adjust with a reason if needed (audited).
-4. A **second person** (checker ≠ `prepared_by`) **approves** with MFA → sets `locked_at`. Locked statements never change; corrections go in the next period.
-5. Mark as paid with a reference.
-
-#### F-31 Payroll Input Export
-1. Payroll admin selects a month.
-2. → Check that attendance exceptions are closed and payouts approved.
-3. Generate a CSV with attendance days, leave taken and payouts, with MFA and an audit entry.
-4. Send the file to the CA or external payroll tool. Store the export hash-only for reconciliation.
-
-#### F-32 Employee Exit
-1. HR sets `exited_on` and reason.
-2. → On the exit date, emits `EMPLOYEE_EXITED`: login disabled, refresh tokens revoked, `token_version++`, future roster and slots cleared.
-3. Checklist: return assets, clear dues, collect documents.
-4. Records are retained per the retention policy; the employee row is never hard-deleted.
-
-#### F-33 Document Vault
-1. HR uploads a document → F-15 upload flow with an employee-document type.
-2. Access only for HR, the employee (own), and audited views.
-3. Expiring documents trigger reminders like credentials.
-
----
-
-### Part C: Operational Flows
-
-#### F-34 System Downtime
+#### F-24 System Downtime
 1. Detect (monitoring alert or staff report) → declare downtime and print the offline schedule.
 2. Staff use paper tokens and Rx pads (with doctor reg no.).
 3. On recovery, enter paper records within 24 hours, marked `source: 'downtime_reconciliation'`, and check for duplicate tokens.
 4. Record the outage in the incident log.
 
-#### F-35 Security Incident and Breach
+#### F-25 Security Incident and Breach
 1. Detect and contain: revoke tokens (`token_version++`), set `AI_ENABLED=false` if involved, block sources, preserve NTP-synced logs.
 2. Assess: what data, how many people, covered by CERT-In or DPDP duties.
 3. Notify **CERT-In** (`≤ 6 hours` where applicable) and the **Data Protection Board** (without delay, then fuller report), and inform affected individuals/clinics. ⚠️ Confirm exact timing with counsel.
 4. Fix root cause, rotate secrets, and close with a post-incident review within 30 days.
 
-#### F-36 Backup Restore Drill
+#### F-26 Backup Restore Drill
 1. Quarterly: restore the latest snapshot into an isolated sandbox.
 2. Check row counts, checksums, app boot, and a test login.
 3. Record actual restore time against target RPO/RTO. Fix gaps.
 
-#### F-37 Deployment and Rollback
+#### F-27 Deployment and Rollback
 1. Pull request → `gitleaks`, tests, route-security test, peer review.
 2. Build, **Trivy** scan, push by digest → staging migration and Playwright E2E.
 3. Manual approval → rolling production deploy → readiness probes.
 4. On failure, roll back the image automatically. For schema issues, run the tested rollback or snapshot restore.
 
-#### F-38 Model Update (MedGemma 2)
+#### F-28 Model Update (MedGemma 2)
 1. New model or prompt candidate → run the golden evaluation set.
 2. Compare with the current pinned digest on interaction accuracy and hallucination rate.
 3. Pass → deploy by digest to a pilot group → monitor → full rollout. Fail or regression → keep the previous digest, or flip `AI_ENABLED=false`.
 
 ---
 
-### B.1 Sequence Diagrams (Highest-Risk Flows)
+### A.1 Sequence Diagrams (Highest-Risk Flows)
 
 #### F-05 Atomic Appointment Booking & Token Issuance
 ```mermaid
@@ -1377,7 +942,7 @@ sequenceDiagram
 
     Doc->>API: POST /api/v1/ai/draft (task_type, prompt, patient_id)
     API->>API: Check AI_ENABLED, concurrency cap, doctorScope
-    API->>DB: Verify ai_drafting consent & credential valid (F-26)
+    API->>DB: Verify ai_drafting consent
     API->>Tool: getDeidentifiedPatientContext(patient_id)
     Tool-->>API: Age category, sex, vitals, meds (no PII)
     API->>AI: POST /v1/chat/completions (delimited prompt)
@@ -1389,49 +954,9 @@ sequenceDiagram
     API-->>Doc: 200 OK (status: CLINICIAN_CONFIRMED)
 ```
 
-#### F-27 Leave Approval → Outbox → OPD Slot Blocking
-```mermaid
-sequenceDiagram
-    actor HR as HR Manager
-    participant API as Express API
-    participant PG as PostgreSQL
-    participant W as Worker
-    participant WA as WATI Queue
-
-    HR->>API: PATCH /api/v1/hr/leave-requests/:id/approve
-    API->>PG: BEGIN TRANSACTION
-    API->>PG: SELECT leave_balances FOR UPDATE (check >= day_count)
-    API->>PG: Reject overlapping APPROVED leaves; deduct days
-    API->>PG: Set status=APPROVED + insert hr_outbox_events (LEAVE_APPROVED)
-    API->>PG: COMMIT
-    API-->>HR: 200 Approved
-    W->>PG: Claim PENDING outbox row (idempotent)
-    W->>PG: Close DoctorAvailability slots + flag affected appointments
-    W->>WA: Enqueue reschedule notices (consent GRANTED only)
-    W->>PG: Mark outbox row COMPLETED
-```
-
-#### F-30 Doctor Payout (Maker-Checker Immutable Snapshot)
-```mermaid
-sequenceDiagram
-    actor Maker as Payroll Admin (Maker)
-    actor Checker as Partner / Owner (Checker)
-    participant API as Express API
-    participant PG as PostgreSQL
-
-    Maker->>API: POST /api/v1/hr/payouts/run?period=YYYY-MM (MFA)
-    API->>PG: Fetch active non-overlapping PayoutRule (PER_VISIT / FIXED)
-    API->>PG: Aggregate COMPLETED visits (exclude cancelled/no-show/free follow-up)
-    API->>PG: Insert PayoutStatement (DRAFT) + PayoutLineItem rows
-    API-->>Maker: 201 DRAFT statement
-    Checker->>API: POST /api/v1/hr/payouts/:id/approve (MFA, checker != prepared_by)
-    API->>PG: Verify checker != prepared_by; set status=APPROVED, locked_at=now()
-    API-->>Checker: 200 Locked immutable snapshot
-```
-
 ---
 
-### B.2 Canonical API Error-Code Table
+### A.2 Canonical API Error-Code Table
 
 | HTTP | `error_code` | Trigger / Meaning | Recovery Action |
 | :---: | --- | --- | --- |
@@ -1439,11 +964,9 @@ sequenceDiagram
 | `401` | `INVALID_TOKEN` | Malformed or revoked JWT | Clear session and redirect to `/login` |
 | `401` | `TOKEN_EXPIRED` | Access token past 15–30m TTL | Run single silent `/auth/refresh`; else redirect to `/login` |
 | `403` | `FORBIDDEN` | Authenticated user lacks required RBAC role/scope | Show access restricted notice |
-| `403` | `CREDENTIAL_EXPIRED` | Doctor NMC/SMC registration expired or missing at Rx/AI sign-off | Show renewal banner; superadmin override only with audited reason |
 | `403` | `CONSENT_REQUIRED` | Missing `ai_drafting` or `whatsapp_reminders` consent | Capture consent via notice before retrying |
-| `409` | `DUPLICATE_KEY` | Unique constraint violation (e.g., duplicate token/employee/period) | Refresh record or resolve duplicate cleanly |
+| `409` | `DUPLICATE_KEY` | Unique constraint violation (e.g., duplicate token) | Refresh record or resolve duplicate cleanly |
 | `409` | `POOL_FULL` | Daily `ONLINE` or `WALK_IN` token cap reached | Offer next available date or alternate pool |
-| `409` | `LEAVE_CONFLICT` | Insufficient leave balance or overlapping approved leave | Adjust dates or leave type |
 | `429` | `RATE_LIMITED` | Too many requests or account temporarily locked | Back off and retry after displayed cooldown |
 | `503` | `AI_UNAVAILABLE` | `AI_ENABLED=false` or private MedGemma 2 pod unreachable | Continue clinical documentation manually |
 | `503` | `AI_BUSY` | MedGemma 2 in-flight concurrency cap reached | Retry briefly or continue manually |
